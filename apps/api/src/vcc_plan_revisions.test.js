@@ -1539,7 +1539,8 @@ describe('VCC Phase 3.1: Plan Revision Foundation & Diff Engine Tests', () => {
       performed_at: todayBangkok,
       result_status: 'PASS',
       certificate_no: 'CERT-M6-001',
-      acceptance_criteria: '±0.5% ความแม่นยำ'
+      acceptance_criteria: '±0.5% ความแม่นยำ',
+      traceability_ref: 'STD-SCALE-01'
     });
     expect(submitResultRes.status).toBe(200);
     expect(submitResultRes.body.workOrder.status).toBe('CLOSED');
@@ -1659,7 +1660,8 @@ describe('VCC Phase 3.1: Plan Revision Foundation & Diff Engine Tests', () => {
       performed_at: todayBangkok,
       result_status: 'PASS',
       certificate_no: 'CERT-VALID-01',
-      acceptance_criteria: '±0.5'
+      acceptance_criteria: '±0.5',
+      traceability_ref: 'STD-SCALE-01'
     });
     expect(validRes.status).toBe(200);
 
@@ -1671,7 +1673,8 @@ describe('VCC Phase 3.1: Plan Revision Foundation & Diff Engine Tests', () => {
       performed_at: '2026-02-29', // 2026 is not a leap year
       result_status: 'PASS',
       certificate_no: 'CERT-01',
-      acceptance_criteria: '±0.5'
+      acceptance_criteria: '±0.5',
+      traceability_ref: 'STD-SCALE-01'
     });
     expect(leapRes.status).toBe(400);
     expect(leapRes.body.error).toContain('ไม่ถูกต้องตามปฏิทิน');
@@ -1680,7 +1683,8 @@ describe('VCC Phase 3.1: Plan Revision Foundation & Diff Engine Tests', () => {
       performed_at: '2026-04-31', // April has 30 days
       result_status: 'PASS',
       certificate_no: 'CERT-01',
-      acceptance_criteria: '±0.5'
+      acceptance_criteria: '±0.5',
+      traceability_ref: 'STD-SCALE-01'
     });
     expect(apr31Res.status).toBe(400);
     expect(apr31Res.body.error).toContain('ไม่ถูกต้องตามปฏิทิน');
@@ -1692,7 +1696,8 @@ describe('VCC Phase 3.1: Plan Revision Foundation & Diff Engine Tests', () => {
       performed_at: futureStr,
       result_status: 'PASS',
       certificate_no: 'CERT-01',
-      acceptance_criteria: '±0.5'
+      acceptance_criteria: '±0.5',
+      traceability_ref: 'STD-SCALE-01'
     });
     expect(futureRes.status).toBe(400);
     expect(futureRes.body.error).toContain('อนาคต');

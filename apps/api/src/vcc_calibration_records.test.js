@@ -432,6 +432,7 @@ describe('VCC Phase 3.2: Calibration Execution, Digital Certificates & Controlle
       result_status: 'PASS',
       certificate_no: 'CERT-AMEND-INITIAL',
       acceptance_criteria: '± 0.5 °C',
+      traceability_ref: 'STD-THERMO-01',
       result_remarks: 'ค่าแรกเริ่มผ่านเกณฑ์'
     });
     expect(submitPassRes.status).toBe(200);
@@ -673,6 +674,7 @@ describe('VCC Phase 3.2: Calibration Execution, Digital Certificates & Controlle
       result_status: 'FAIL',
       certificate_no: 'CERT-DIRFAIL-01',
       acceptance_criteria: '± 0.5 °C',
+      traceability_ref: 'STD-THERMO-01',
       result_remarks: 'เกินเกณฑ์'
     });
     expect(submitDirFail.status).toBe(200);
@@ -729,6 +731,7 @@ describe('VCC Phase 3.2: Calibration Execution, Digital Certificates & Controlle
       result_status: 'PASS',
       certificate_no: 'CERT-TASK-01',
       acceptance_criteria: '± 0.5 °C',
+      traceability_ref: 'STD-THERMO-01',
       result_remarks: 'ผลการสอบเทียบเป็นไปตามเกณฑ์ยอมรับ'
     });
     expect(submitRes.status).toBe(200);

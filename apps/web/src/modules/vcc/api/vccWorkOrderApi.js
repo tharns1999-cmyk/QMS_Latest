@@ -751,6 +751,11 @@ export const submitVccWorkOrderResult = async (id, payload) => {
   if (resultStatus === 'FAIL' && !resultRemarks) {
     throw new Error('กรณีผลไม่ผ่านเกณฑ์ (FAIL) จำเป็นต้องระบุสาเหตุในหมายเหตุ');
   }
+  const rawMasterRef = payload.traceability_ref ?? payload.master_reference ?? payload.reference_standard;
+  const traceabilityRef = rawMasterRef !== undefined ? String(rawMasterRef || '').trim() : String(existing.traceability_ref || '').trim();
+  if (isInternal && !traceabilityRef) {
+    throw new Error('กรุณาระบุเครื่องมือมาตรฐานที่ใช้เทียบ (Master Reference) สำหรับงานทวนสอบภายใน');
+  }
 
   const now = new Date().toISOString();
   const nextNcStatus = resultStatus === 'FAIL' || resultStatus === 'INCONCLUSIVE' ? 'OPEN' : 'RELEASED';
@@ -766,7 +771,7 @@ export const submitVccWorkOrderResult = async (id, payload) => {
     result_remarks: resultRemarks,
     calibration_provider_name: payload.calibration_provider_name || (isInternal ? 'ทวนสอบภายใน' : existing.calibration_provider_name) || null,
     calibration_method: payload.calibration_method || (isInternal ? 'IN_HOUSE' : (existing.calibration_method || null)),
-    traceability_ref: payload.traceability_ref || existing.traceability_ref || null,
+    traceability_ref: traceabilityRef || null,
     environmental_conditions: payload.environmental_conditions || existing.environmental_conditions || null,
     uncertainty_value: payload.uncertainty_value || existing.uncertainty_value || null,
     calibration_error_value: payload.calibration_error_value || existing.calibration_error_value || null,

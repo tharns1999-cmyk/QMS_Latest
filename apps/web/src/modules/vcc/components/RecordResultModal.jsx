@@ -22,12 +22,6 @@ import { saveVccPdfFile, getVccPdfBlobUrl } from '../utils/vccFileStorage';
 
 const MAX_PDF_BYTES = 25 * 1024 * 1024; // 25 MB
 
-const DEFAULT_MASTER_INSTRUMENTS = [
-  'ST002 - เทอร์โมมิเตอร์มาตรฐาน (Testo 176T4, NIMT Ref: REF-TH-2025)',
-  'ST001 - ชุดตุ้มน้ำหนักมาตรฐาน Class E2 (Cert: REF-NIMT-9988)',
-  'ST003 - ชุดเกจบล็อคมาตรฐาน Grade 0 (Cert: NIMT-GB-012)'
-];
-
 const formatMethodLabel = (val) => {
   if (!val) return '';
   return getCalibrationMethodLabel(val);
@@ -64,10 +58,11 @@ export const RecordResultModal = ({
   onSubmit,
   criteriaOptions = [],
   providers = [],
-  masterAssets = []
+  masterAssets: _masterAssets = []
 }) => {
   const titleId = useId();
   const [fileError, setFileError] = useState('');
+  const [masterRefError, setMasterRefError] = useState('');
   const [fileHashPreview, setFileHashPreview] = useState('');
   const [isAccordionOpen, setIsAccordionOpen] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -89,26 +84,6 @@ export const RecordResultModal = ({
     if (provider.includes('ภายใน') || provider.toUpperCase() === 'INTERNAL') return true;
     return false;
   }, [activeWorkOrder]);
-
-  const masterOptions = useMemo(() => {
-    const list = [];
-    if (Array.isArray(masterAssets) && masterAssets.length > 0) {
-      masterAssets.forEach((a) => {
-        const code = a.asset_code || a.code || '';
-        const name = a.asset_name || a.name || '';
-        if (code.startsWith('ST') || name.includes('มาตรฐาน') || name.toLowerCase().includes('standard')) {
-          list.push(`${code} - ${name}`);
-        }
-      });
-    }
-    DEFAULT_MASTER_INSTRUMENTS.forEach((item) => {
-      const code = item.split(' - ')[0];
-      if (!list.some((existing) => existing.startsWith(code))) {
-        list.push(item);
-      }
-    });
-    return list;
-  }, [masterAssets]);
 
   const filteredCriteriaOptions = useMemo(() => {
     const assetCode = activeWorkOrder?.asset_code || '';
@@ -196,6 +171,11 @@ export const RecordResultModal = ({
   const handleFormSubmit = async (e) => {
     e?.preventDefault?.();
     if (isInternal) {
+      if (!String(form.traceability_ref || '').trim()) {
+        setMasterRefError('กรุณาระบุเครื่องมือมาตรฐานที่ใช้เทียบ (Master Reference)');
+        return;
+      }
+      setMasterRefError('');
       if (!form.certificate_no?.trim()) {
         form.certificate_no = activeWorkOrder.wo_code;
       }
@@ -543,44 +523,29 @@ export const RecordResultModal = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label htmlFor="record-master-ref-input" className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wide">
-                    เครื่องมือมาตรฐานที่ใช้เทียบ (Master Reference)
+                    เครื่องมือมาตรฐานที่ใช้เทียบ (MASTER REFERENCE) <span className="text-rose-600">*</span>
                   </label>
                   <input
                     id="record-master-ref-input"
                     type="text"
+                    required={isInternal}
                     aria-label="เครื่องมือมาตรฐานที่ใช้เทียบ"
-                    list="vcc-master-instruments-list"
                     value={form.traceability_ref || ''}
-                    onChange={(e) => setForm({ ...form, traceability_ref: e.target.value })}
-                    placeholder="เช่น ST002 - เทอร์โมมิเตอร์มาตรฐาน หรือระบุรหัส/เลข Cert"
-                    className="w-full h-10 px-3.5 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:border-indigo-600 shadow-2xs"
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setForm({ ...form, traceability_ref: next });
+                      if (next.trim()) setMasterRefError('');
+                    }}
+                    placeholder="เช่น เทอร์โมมิเตอร์มาตรฐาน (Cert: CERT-2026-001) หรือ ตุ้มน้ำหนักมาตรฐาน 500 g"
+                    className={`w-full h-10 px-3.5 rounded-xl border text-sm font-medium focus:outline-none shadow-2xs ${
+                      masterRefError ? 'border-rose-400 focus:border-rose-600' : 'border-slate-300 focus:border-indigo-600'
+                    }`}
                   />
-                  <datalist id="vcc-master-instruments-list">
-                    {masterOptions.map((opt) => (
-                      <option key={opt} value={opt} />
-                    ))}
-                  </datalist>
-                  <div className="flex flex-wrap gap-1.5 mt-2" data-testid="master-reference-chips">
-                    {masterOptions.slice(0, 3).map((opt) => {
-                      const code = opt.split(' - ')[0];
-                      const isSelected = (form.traceability_ref || '').includes(code);
-                      return (
-                        <button
-                          key={opt}
-                          type="button"
-                          onClick={() => setForm({ ...form, traceability_ref: opt })}
-                          className={`min-h-[28px] px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors motion-safe:active:scale-[0.98] select-none ${
-                            isSelected
-                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold'
-                              : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80'
-                          }`}
-                          aria-label={`เลือกเครื่องมือมาตรฐาน ${code}`}
-                        >
-                          {code}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {masterRefError && (
+                    <p className="text-xs text-rose-600 font-semibold mt-1" role="alert">
+                      {masterRefError}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -1014,6 +979,7 @@ export const RecordResultModal = ({
                   type="submit"
                   disabled={
                     saving ||
+                    (isInternal && !form.traceability_ref?.trim()) ||
                     (!isInternal && !form.certificate_no?.trim()) ||
                     !form.acceptance_criteria?.trim() ||
                     (isFail && !form.result_remarks?.trim())

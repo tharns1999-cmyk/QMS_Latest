@@ -229,7 +229,8 @@ describe('VCC Round E3: Final Business Logic & Workflow Regression Suite', () =>
         performed_at: yesterday,
         result_status: 'FAIL',
         certificate_no: `CERT-FAIL1-${RUN}`,
-        acceptance_criteria: 'Error <= 0.05 mm'
+        acceptance_criteria: 'Error <= 0.05 mm',
+        traceability_ref: 'STD-BLOCK-01'
       });
       expect(wo1Fail.status).toBe(200);
       expect(wo1Fail.body.workOrder.status).toBe('CLOSED');
@@ -240,7 +241,8 @@ describe('VCC Round E3: Final Business Logic & Workflow Regression Suite', () =>
         performed_at: yesterday,
         result_status: 'FAIL',
         certificate_no: `CERT-FAIL2-${RUN}`,
-        acceptance_criteria: 'Error <= 0.05 mm'
+        acceptance_criteria: 'Error <= 0.05 mm',
+        traceability_ref: 'STD-BLOCK-02'
       });
       expect(wo2Fail.status).toBe(200);
       expect(wo2Fail.body.workOrder.status).toBe('CLOSED');
@@ -356,6 +358,7 @@ describe('VCC Round E3: Final Business Logic & Workflow Regression Suite', () =>
         certificate_no: `CERT-QUAL-${RUN}`,
         acceptance_criteria: 'การตรวจสอบทางกายภาพและแสดงผลถูกต้อง',
         verification_type: 'QUALITATIVE',
+        traceability_ref: 'STD-THERMO-01',
         actual_result: 'หน้าจอแสดงผลชัดเจน ไม่พบรอยร้าว ทวนสอบจุดศูนย์ผ่านเกณฑ์'
       });
       expect(qualResult.status).toBe(200);

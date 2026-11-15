@@ -107,7 +107,7 @@ describe('VCC: Work Order Modals, Plan Deduplication & Internal Verification Tes
         certificate_no: '', // empty on purpose
         acceptance_criteria: '± 0.5 °C',
         result_remarks: '',
-        traceability_ref: '',
+        traceability_ref: 'เทอร์โมมิเตอร์มาตรฐาน (CERT-2026-001)',
         calibration_provider_name: '',
         calibration_method: ''
       };
@@ -181,7 +181,7 @@ describe('VCC: Work Order Modals, Plan Deduplication & Internal Verification Tes
         certificate_no: '', // empty
         acceptance_criteria: '± 0.02 mm',
         result_remarks: '',
-        traceability_ref: '',
+        traceability_ref: 'เทอร์โมมิเตอร์มาตรฐาน (CERT-2026-001)',
         calibration_provider_name: 'บริษัท สอบเทียบไทยแลนด์ จำกัด',
         calibration_method: 'EXTERNAL_LAB'
       };

@@ -4,8 +4,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import useStore from '../../../store/useStore';
 import AssetRegisterPage from '../pages/AssetRegisterPage';
 import { resetVccLocalStore } from '../api/vccApi';
-import { approveVccWorkOrder, amendVccWorkOrder, getLocalWos, releaseVccWorkOrderHold, rescheduleVccWorkOrder, submitVccWorkOrderResult } from '../api/vccWorkOrderApi';
-import { getAvailableMonthsForItem } from '../components/WorkOrderModals';
+import { approveVccWorkOrder, amendVccWorkOrder, createVccWorkOrder, getLocalWos, releaseVccWorkOrderHold, rescheduleVccWorkOrder, submitVccWorkOrderResult } from '../api/vccWorkOrderApi';
+import { getAvailableMonthsForItem, RecordResultModal } from '../components/WorkOrderModals';
 import { getCalibrationMethodLabel } from '../utils/statusLabels';
 
 describe('VCC Phase 3 — Work Orders, Execution, Review, Close & Hold/NC Control', () => {
@@ -283,6 +283,79 @@ describe('VCC Phase 3 — Work Orders, Execution, Review, Close & Hold/NC Contro
     expect(amended.certificate_no).toBe('CERT-CORRECTED');
     expect(amended.actual_result).toBe('100.01 °C');
     expect(amended.amendment_reason).toBe('แก้ไขเลขที่ใบรับรองที่พิมพ์ตกหล่น');
+  });
+
+  it('9. ฟอร์มทวนสอบภายใน (INTERNAL) ไม่มีปุ่ม ST002/ST001/ST003 สำเร็จรูป และบังคับกรอกเครื่องมือมาตรฐานที่ใช้เทียบ', async () => {
+    const internalWo = await createVccWorkOrder({
+      asset_id: 'vcc-seed-st002',
+      provider_name: 'ทวนสอบภายใน',
+      due_date: '2026-06-30',
+      planned_month: 6
+    });
+
+    await expect(
+      submitVccWorkOrderResult(internalWo.id, {
+        performed_at: '2026-06-15',
+        result_status: 'PASS',
+        acceptance_criteria: '± 0.5 °C',
+        provider_type: 'INTERNAL',
+        traceability_ref: '   '
+      })
+    ).rejects.toThrow(/เครื่องมือมาตรฐานที่ใช้เทียบ/);
+
+    let submitted = false;
+    const Harness = () => {
+      const [form, setForm] = React.useState({
+        performed_at: '2026-06-15',
+        result_status: 'PASS',
+        verification_type: 'QUANTITATIVE',
+        actual_result: '100.0 °C',
+        certificate_no: '',
+        acceptance_criteria: '± 0.5 °C',
+        calibration_provider_name: 'ทวนสอบภายใน',
+        calibration_method: 'IN_HOUSE',
+        traceability_ref: ''
+      });
+      return (
+        <RecordResultModal
+          workOrder={internalWo}
+          onClose={() => {}}
+          form={form}
+          setForm={setForm}
+          error=""
+          saving={false}
+          onSubmit={(e) => {
+            e.preventDefault();
+            submitted = true;
+          }}
+          criteriaOptions={['± 0.5 °C']}
+        />
+      );
+    };
+
+    render(<Harness />);
+
+    expect(screen.queryByTestId('master-reference-chips')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /เลือกเครื่องมือมาตรฐาน/i })).not.toBeInTheDocument();
+
+    const masterInput = screen.getByLabelText(/เครื่องมือมาตรฐานที่ใช้เทียบ/i);
+    expect(masterInput).toBeRequired();
+    expect(masterInput).toHaveAttribute(
+      'placeholder',
+      'เช่น เทอร์โมมิเตอร์มาตรฐาน (Cert: CERT-2026-001) หรือ ตุ้มน้ำหนักมาตรฐาน 500 g'
+    );
+
+    const submitBtn = screen.getByRole('button', { name: /บันทึกผลและปิดใบงาน/i });
+    expect(submitBtn).toBeDisabled();
+
+    fireEvent.change(masterInput, { target: { value: '   ' } });
+    expect(submitBtn).toBeDisabled();
+
+    fireEvent.change(masterInput, { target: { value: 'ตุ้มน้ำหนักมาตรฐาน 500 g (Cert: CERT-2026-001)' } });
+    expect(submitBtn).not.toBeDisabled();
+    fireEvent.click(submitBtn);
+
+    expect(submitted).toBe(true);
   });
 });
 

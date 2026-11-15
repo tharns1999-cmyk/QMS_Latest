@@ -63,6 +63,7 @@ describe('VCC work-order safety (atomic transitions, INCONCLUSIVE, cancellation,
     result_status,
     certificate_no,
     acceptance_criteria: '± 1.0 g',
+    traceability_ref: 'STD-WEIGHT-500G',
     result_remarks: result_status === 'FAIL' ? 'ค่าคลาดเคลื่อนเกินเกณฑ์กำหนด' : ''
   });
   const release = { release_reason: 'ปรับตั้งและสอบเทียบซ้ำผ่านแล้ว', impact_assessment: 'ตรวจย้อนหลังแล้วไม่กระทบผลิตภัณฑ์' };

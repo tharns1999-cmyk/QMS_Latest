@@ -1773,7 +1773,14 @@ export const registerVccWorkOrderRoutes = (app, { requireAuth, audit }) => {
 
     const calibrationProviderName = body.calibration_provider_name !== undefined ? (String(body.calibration_provider_name || '').trim() || null) : existing.calibration_provider_name;
     const calibrationMethod = body.calibration_method !== undefined ? (String(body.calibration_method || '').trim() || null) : existing.calibration_method;
-    const traceabilityRef = body.traceability_ref !== undefined ? (String(body.traceability_ref || '').trim() || null) : existing.traceability_ref;
+    const rawMasterRef = body.traceability_ref ?? body.master_reference ?? body.reference_standard;
+    const traceabilityRef = rawMasterRef !== undefined ? (String(rawMasterRef || '').trim() || null) : existing.traceability_ref;
+    const pType = String(body.provider_type || body.calibration_type || calibrationMethod || '').trim().toUpperCase();
+    const providerText = String(calibrationProviderName || existing.provider_name || '').trim();
+    const isInternal = pType === 'INTERNAL' || pType === 'IN_HOUSE' || providerText.includes('ภายใน') || providerText.toUpperCase() === 'INTERNAL';
+    if (isInternal && !traceabilityRef) {
+      return c.json({ error: 'กรุณาระบุเครื่องมือมาตรฐานที่ใช้เทียบ (Master Reference) สำหรับงานทวนสอบภายใน' }, 400);
+    }
     const environmentalConditions = body.environmental_conditions !== undefined ? (String(body.environmental_conditions || '').trim() || null) : existing.environmental_conditions;
     let uncertaintyValue = body.uncertainty_value !== undefined ? (String(body.uncertainty_value || '').trim() || null) : existing.uncertainty_value;
     let calibrationErrorValue = body.calibration_error_value !== undefined ? (String(body.calibration_error_value || '').trim() || null) : existing.calibration_error_value;

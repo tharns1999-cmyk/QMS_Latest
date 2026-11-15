@@ -155,7 +155,7 @@ describe('Dynamic module governance: real D1, central RBAC and existing VCC work
     expect((await call('POST','/api/vcc/plans','en',{plan_year:2032,department:'EN'})).status).toBe(403);
     expect((await call('GET',`/api/vcc/assets/${assetId}`,'en')).status).toBe(200);
     expect((await call('GET',`/api/vcc/plans/${planId}`,'reviewer')).status).toBe(200);
-    const recorded=await call('POST',`/api/vcc/work-orders/${workOrderId}/submit-result`,'en',{result_status:'PASS',performed_at:'2026-11-01',certificate_no:'[ข้อมูลทดสอบ] EVIDENCE',acceptance_criteria:'[ข้อมูลทดสอบ] ผ่านตามข้อกำหนด'});
+    const recorded=await call('POST',`/api/vcc/work-orders/${workOrderId}/submit-result`,'en',{result_status:'PASS',performed_at:'2026-11-01',certificate_no:'[ข้อมูลทดสอบ] EVIDENCE',acceptance_criteria:'[ข้อมูลทดสอบ] ผ่านตามข้อกำหนด',traceability_ref:'[ข้อมูลทดสอบ] STD-01'});
     expect(recorded.status,JSON.stringify(recorded.body)).toBe(200);
     expect(recorded.body.workOrder.status).toBe('CLOSED');
     expect((await env.DB.prepare('SELECT status,due_date FROM vcc_work_orders WHERE id=?').bind(workOrderId).first())).toEqual({status:'CLOSED',due_date:originalDueDate});

@@ -262,7 +262,8 @@ describe('VCC Multi-Department Access & Approval Workflow (RBAC & SoD)', () => {
       performed_at: '2026-03-15',
       result_status: 'PASS',
       certificate_no: 'CERT-QC-2026-001',
-      acceptance_criteria: '± 0.02 mm ตามเกณฑ์'
+      acceptance_criteria: '± 0.02 mm ตามเกณฑ์',
+      traceability_ref: 'STD-BLOCK-01'
     });
     expect(resultRes.status).toBe(200);
     expect(resultRes.body.workOrder.status).toBe('CLOSED');
@@ -305,6 +306,7 @@ describe('VCC Multi-Department Access & Approval Workflow (RBAC & SoD)', () => {
       result_status: 'FAIL',
       certificate_no: 'CERT-FAIL-001',
       acceptance_criteria: '± 0.5 °C',
+      traceability_ref: 'STD-THERMO-01',
       result_remarks: 'ค่าคลาดเคลื่อนเกินเกณฑ์ ±1.8 °C'
     });
     expect(failSubmit.status).toBe(200);
@@ -434,7 +436,7 @@ describe('VCC Multi-Department Access & Approval Workflow (RBAC & SoD)', () => {
     });
     const woId = woRes.body.workOrder.id;
     await call('POST', `/api/vcc/work-orders/${woId}/submit-result`, 'QC-STAFF', {
-      performed_at: '2026-04-10', result_status: 'PASS', certificate_no: 'CERT-DETAIL-001', acceptance_criteria: '± 0.5 °C'
+      performed_at: '2026-04-10', result_status: 'PASS', certificate_no: 'CERT-DETAIL-001', acceptance_criteria: '± 0.5 °C', traceability_ref: 'STD-THERMO-01'
     });
     const req = await call('POST', `/api/vcc/work-orders/${woId}/amendment-requests`, 'QC-LEAD', { amendment_reason: 'แก้เลขใบรับรอง' });
     expect(req.status).toBe(201);

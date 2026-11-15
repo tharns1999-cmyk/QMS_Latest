@@ -208,7 +208,7 @@ describe('VCC Phase 3: Work Orders, Execution, Review, Close & Hold/NC Control',
     expect(resched.body.workOrder.due_date).toBe('2026-04-10');
     expect(resched.body.workOrder.original_due_date).toBe('2026-03-31');
 
-    // 8. Submit result requires certificate_no & acceptance_criteria, and moves to PENDING_REVIEW (not CLOSED)
+    // 8. Submit result requires certificate_no, acceptance_criteria, and (for INTERNAL) traceability_ref
     expect(
       (await call('POST', `/api/vcc/work-orders/${woId}/submit-result`, 'VWO-DCC', {
         performed_at: '2026-03-25',
@@ -218,11 +218,24 @@ describe('VCC Phase 3: Work Orders, Execution, Review, Close & Hold/NC Control',
       })).status
     ).toBe(400);
 
+    // INTERNAL work order without traceability_ref / master_reference is rejected (400)
+    expect(
+      (await call('POST', `/api/vcc/work-orders/${woId}/submit-result`, 'VWO-DCC', {
+        performed_at: '2026-03-25',
+        result_status: 'PASS',
+        certificate_no: 'CERT-2026-001',
+        acceptance_criteria: '± 1.0 g ตามพิกัดเครื่องชั่ง',
+        provider_type: 'INTERNAL',
+        traceability_ref: '   '
+      })).status
+    ).toBe(400);
+
     const submitted = await call('POST', `/api/vcc/work-orders/${woId}/submit-result`, 'VWO-DCC', {
       performed_at: '2026-03-25',
       result_status: 'PASS',
       certificate_no: 'CERT-2026-001',
-      acceptance_criteria: '± 1.0 g ตามพิกัดเครื่องชั่ง'
+      acceptance_criteria: '± 1.0 g ตามพิกัดเครื่องชั่ง',
+      traceability_ref: 'ตุ้มน้ำหนักมาตรฐาน 500 g (CERT-STD-01)'
     });
     expect(submitted.status).toBe(200);
     expect(submitted.body.workOrder.status).toBe('CLOSED');

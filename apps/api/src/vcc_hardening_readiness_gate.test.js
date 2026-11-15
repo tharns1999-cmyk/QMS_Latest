@@ -234,6 +234,7 @@ describe('VCC Phase 2.5: Final Hardening & Phase 3 Readiness Gate Tests', () => 
       result_status: 'PASS',
       certificate_no: 'CERT-2026-PROT-001',
       acceptance_criteria: '± 0.5 °C',
+      traceability_ref: 'STD-THERMO-01',
       result_remarks: 'ผ่านเกณฑ์สมบูรณ์'
     });
     expect(submitWoRes.status).toBe(200);
