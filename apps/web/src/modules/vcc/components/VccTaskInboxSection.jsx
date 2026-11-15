@@ -100,7 +100,17 @@ export const VccTaskInboxSection = () => {
   const queryAction = (searchParams.get('action') || '').toUpperCase();
   const queryFilter = searchParams.get('filter') || '';
 
-  const [activeFilter, setActiveFilter] = useState(queryFilter || 'MY_TASKS');
+  const userLevel = Number(currentUser?.approval_level ?? currentUser?.level ?? 1);
+  const hideRecordResultTab = userLevel >= 5;
+  const visibleTabs = useMemo(
+    () => (hideRecordResultTab ? TABS.filter((t) => t.id !== 'RECORD_RESULT') : TABS),
+    [hideRecordResultTab]
+  );
+
+  const [activeFilter, setActiveFilter] = useState(
+    hideRecordResultTab && queryFilter === 'RECORD_RESULT' ? 'MY_TASKS' : (queryFilter || 'MY_TASKS')
+  );
+  const effectiveFilter = hideRecordResultTab && activeFilter === 'RECORD_RESULT' ? 'MY_TASKS' : activeFilter;
   const [allPlans, setAllPlans] = useState([]);
   const [thresholds, setThresholds] = useState({
     min_requester_level: 1,
@@ -297,11 +307,12 @@ export const VccTaskInboxSection = () => {
   const workTasksByTab = useMemo(() => {
     const byTab = {};
     for (const task of sortWorkTasks(workTasks)) {
+      if (hideRecordResultTab && task.kind === 'RECORD_RESULT') continue;
       const tab = describeWorkTask(task)?.tab;
       if (tab) (byTab[tab] ||= []).push(task);
     }
     return byTab;
-  }, [workTasks]);
+  }, [workTasks, hideRecordResultTab]);
   const tabCounts = useMemo(() => {
     const workCount = (tab) => (workTasksByTab[tab] || []).length;
     return {
@@ -317,12 +328,12 @@ export const VccTaskInboxSection = () => {
 
   // Work tasks shown in the active tab (waiting / completed are plan-only views)
   const filteredWorkTasks = useMemo(() => {
-    if (activeFilter === 'MY_TASKS') return Object.values(workTasksByTab).flat();
-    return workTasksByTab[activeFilter] || [];
-  }, [workTasksByTab, activeFilter]);
+    if (effectiveFilter === 'MY_TASKS') return Object.values(workTasksByTab).flat();
+    return workTasksByTab[effectiveFilter] || [];
+  }, [workTasksByTab, effectiveFilter]);
 
   const filteredItems = useMemo(() => {
-    switch (activeFilter) {
+    switch (effectiveFilter) {
       case 'RECORD_RESULT':
         return [];
       case 'PENDING_REVIEW':
@@ -339,7 +350,7 @@ export const VccTaskInboxSection = () => {
       default:
         return enrichedTaskItems.filter((x) => x.roleInfo.isMyActionable);
     }
-  }, [enrichedTaskItems, activeFilter]);
+  }, [enrichedTaskItems, effectiveFilter]);
 
   const handleOpenTaskItem = (plan, roleInfo) => {
     if (plan.status === 'REJECTED' && roleInfo.canRevise) {
@@ -806,8 +817,8 @@ export const VccTaskInboxSection = () => {
     <div className="space-y-4" data-testid="vcc-task-inbox-section">
       {/* Category Filter Tabs */}
       <div className="bg-white rounded-2xl border border-slate-200/90 p-3 shadow-2xs flex items-center flex-wrap gap-1.5">
-        {TABS.map((tab) => {
-          const isActive = activeFilter === tab.id;
+        {visibleTabs.map((tab) => {
+          const isActive = effectiveFilter === tab.id;
           const count = tabCounts[tab.id] || 0;
           return (
             <button
@@ -844,7 +855,7 @@ export const VccTaskInboxSection = () => {
           <div className="p-12 text-center space-y-2">
             <CheckSquare size={28} className="text-slate-300 mx-auto" />
             <div className="text-sm font-bold text-slate-700">
-              ไม่มีรายการงานในหมวด &ldquo;{TABS.find((t) => t.id === activeFilter)?.label}&rdquo;
+              ไม่มีรายการงานในหมวด &ldquo;{visibleTabs.find((t) => t.id === effectiveFilter)?.label}&rdquo;
             </div>
             <p className="text-xs text-slate-500">
               ระบบแสดงเฉพาะงานที่คุณเป็นผู้รับผิดชอบหรือเกี่ยวข้องตามสิทธิ์จริงโดยไม่ต้องตั้งตัวกรองสถานะเอง

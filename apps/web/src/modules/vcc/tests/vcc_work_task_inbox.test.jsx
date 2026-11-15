@@ -52,8 +52,14 @@ describe('VCC task inbox — work-order tasks', () => {
 
     useStore.setState({ currentUser: user('qc5', 5) });
     tasks = await fetchVccWorkTasks();
+    expect(kindsFor(tasks, 'wo-open')).toEqual([]); // L5+ does not receive operational RECORD_RESULT inbox tasks
     expect(kindsFor(tasks, 'wo-hold')).toEqual(['RELEASE_HOLD']);
     expect(tasks.map((t) => t.id)).toEqual([...new Set(tasks.map((t) => t.id))]);
+
+    // L6 user using `level` field (without `approval_level`) also excludes RECORD_RESULT
+    useStore.setState({ currentUser: { id: 'mg6', name: 'คุณเรย์', role: 'USER', department: 'MGT', depts: ['MGT'], level: 6, isDcc: false, isQmr: false } });
+    tasks = await fetchVccWorkTasks();
+    expect(kindsFor(tasks, 'wo-open')).toEqual([]);
 
     useStore.setState({ currentUser: user('lb4', 4, 'LB') });
     expect(await fetchVccWorkTasks()).toEqual([]);
@@ -65,13 +71,14 @@ describe('VCC task inbox — work-order tasks', () => {
     await syncVccWorkTasks();
     const { vccWorkTasks, tasks } = useStore.getState();
     expect(vccWorkTasks).toHaveLength((await fetchVccWorkTasks()).length);
+    expect(vccWorkTasks.every((t) => t.kind !== 'RECORD_RESULT')).toBe(true);
     expect(vccWorkTasks.length).toBeGreaterThan(0);
     expect(tasks).toBe(dccTasksBefore);
   });
 
-  it('inbox shows them under the right tabs with counts that add up, and opening one lands on that work order', async () => {
-    useStore.setState({ currentUser: user('qc5', 5) });
-    render(
+  it('L4 sees RECORD_RESULT tab & task in inbox, while L5+ hides RECORD_RESULT tab & task', async () => {
+    useStore.setState({ currentUser: user('qc4', 4) });
+    const { unmount } = render(
       <MemoryRouter initialEntries={['/vcc/tasks']}>
         <AssetRegisterPage />
       </MemoryRouter>
@@ -80,8 +87,19 @@ describe('VCC task inbox — work-order tasks', () => {
     const tab = (id) => screen.findByTestId(`vcc-inbox-tab-${id}`);
     await waitFor(async () => expect(within(await tab('RECORD_RESULT')).getByText('1')).toBeInTheDocument());
     expect(screen.getByTestId('vcc-work-task-RECORD_RESULT:wo-open')).toBeInTheDocument();
-    expect(screen.getByTestId('vcc-work-task-RELEASE_HOLD:wo-hold')).toBeInTheDocument();
     expect(screen.queryByTestId('vcc-work-task-RECORD_RESULT:wo-far')).not.toBeInTheDocument();
+    unmount();
+
+    useStore.setState({ currentUser: user('qc5', 5) });
+    render(
+      <MemoryRouter initialEntries={['/vcc/tasks?filter=RECORD_RESULT']}>
+        <AssetRegisterPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('vcc-work-task-RELEASE_HOLD:wo-hold')).toBeInTheDocument());
+    expect(screen.queryByTestId('vcc-inbox-tab-RECORD_RESULT')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('vcc-work-task-RECORD_RESULT:wo-open')).not.toBeInTheDocument();
 
     fireEvent.click(await tab('PENDING_APPROVAL'));
     expect(screen.getByTestId('vcc-work-task-RELEASE_HOLD:wo-hold')).toBeInTheDocument();

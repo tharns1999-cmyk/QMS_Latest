@@ -202,6 +202,7 @@ const WORK_TASK_LEAD_DAYS = 30;
 export const fetchVccWorkTasks = async () => {
   if (isApiMode) return (await apiGet('/api/vcc/work-tasks')).tasks || [];
   const user = assertLocalVccAccess();
+  const userLevel = Number(user?.approval_level ?? user?.level ?? 1);
   const thresholds = getLocalWoThresholds();
   const horizon = new Date(Date.now() + WORK_TASK_LEAD_DAYS * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }); // YYYY-MM-DD, Thai date like the API
   const allAssets = getLocalAssets();
@@ -218,7 +219,7 @@ export const fetchVccWorkTasks = async () => {
       link: `/vcc/work-orders?wo=${encodeURIComponent(wo.id)}`, created_at: wo.performed_at || wo.created_at, ...extra
     });
     if (wo.status === 'OPEN' || wo.status === 'SCHEDULED') {
-      if (wo.status === 'OPEN' || (wo.due_date && wo.due_date <= horizon)) add('RECORD_RESULT');
+      if (userLevel < 5 && (wo.status === 'OPEN' || (wo.due_date && wo.due_date <= horizon))) add('RECORD_RESULT');
     } else if (wo.status === 'CLOSED' && wo.nc_status === 'OPEN') {
       if (canReleaseWorkOrderHold(user, wo, thresholds)) add('RELEASE_HOLD');
     }

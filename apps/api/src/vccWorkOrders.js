@@ -2224,7 +2224,7 @@ export const registerVccWorkOrderRoutes = (app, { requireAuth, audit }) => {
     const user = c.get('user');
     const settings = await readWorkOrderSettings(db);
     const thresholds = await getThresholds(db, settings.approval_doc_type);
-    const userLevel = Number(user.approval_level ?? 0);
+    const userLevel = Number(user?.approval_level ?? user?.level ?? 1);
     const horizon = getBangkokDateString(new Date(Date.now() + WORK_TASK_LEAD_DAYS * 86400000));
 
     const { results: wos } = await db.prepare(`
@@ -2263,8 +2263,8 @@ export const registerVccWorkOrderRoutes = (app, { requireAuth, audit }) => {
       if (!isUserAuthorizedForPlanDept(user, wo.department)) continue;
       const isPerformer = user.id === wo.performed_by;
       if (wo.status === 'OPEN' || wo.status === 'SCHEDULED') {
-        // a SCHEDULED order is not work yet until its month is near
-        if (wo.status === 'OPEN' || (wo.due_date && wo.due_date <= horizon)) add('RECORD_RESULT', wo, { created_at: wo.created_at });
+        // Operational execution tasks belong in Task Inbox only for L4 and below (L5+ supervise via Work Orders view)
+        if (userLevel < 5 && (wo.status === 'OPEN' || (wo.due_date && wo.due_date <= horizon))) add('RECORD_RESULT', wo, { created_at: wo.created_at });
       } else if (wo.status === 'PENDING_REVIEW') {
         if (!isPerformer && userLevel >= thresholds.required_reviewer_level) add('REVIEW_RESULT', wo, { created_at: wo.performed_at || wo.created_at });
       } else if (wo.status === 'REJECTED') {

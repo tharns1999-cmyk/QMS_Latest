@@ -36,6 +36,7 @@ describe('VCC work-order task inbox (/api/vcc/work-tasks)', () => {
     ['WT-REV4B', 4, 0, 'QC'],
     ['WT-APP5', 5, 0, 'QC'],
     ['WT-PERF5', 5, 0, 'QC'],
+    ['WT-MGT6', 6, 0, 'MGT'],
     ['WT-LB4', 4, 0, 'LB']
   ];
 
@@ -89,17 +90,28 @@ describe('VCC work-order task inbox (/api/vcc/work-tasks)', () => {
     await proxy?.dispose();
   });
 
-  it('record result: department members see an open work order; other departments do not; a far-off scheduled one is not work yet', async () => {
+  it('record result: L4 and below in department see open work order; L5+ and other departments do not in inbox; still visible in work-orders', async () => {
     const { woId } = await newWorkOrder('REC');
     for (const who of ['WT-L2', 'WT-REV4', 'WT-DCC']) expect(await kindsFor(who, woId)).toEqual(['RECORD_RESULT']);
+    expect(await kindsFor('WT-APP5', woId)).toEqual([]);
+    expect(await kindsFor('WT-MGT6', woId)).toEqual([]);
     expect(await kindsFor('WT-LB4', woId)).toEqual([]);
 
-    // SCHEDULED far in the future: no task; once its due date is inside the lead window: task
+    // L5 and L6+ still see the open work order in the main Work Orders endpoint
+    for (const who of ['WT-APP5', 'WT-MGT6']) {
+      const listRes = await call('GET', '/api/vcc/work-orders', who);
+      expect(listRes.status).toBe(200);
+      expect((listRes.body.workOrders || []).some((w) => w.id === woId)).toBe(true);
+    }
+
+    // SCHEDULED far in the future: no task; once its due date is inside the lead window: task for L4 and below only
     await env.DB.prepare("UPDATE vcc_work_orders SET status = 'SCHEDULED', due_date = '2099-12-31' WHERE id = ?").bind(woId).run();
     expect(await kindsFor('WT-L2', woId)).toEqual([]);
     const soon = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
     await env.DB.prepare('UPDATE vcc_work_orders SET due_date = ? WHERE id = ?').bind(soon, woId).run();
     expect(await kindsFor('WT-L2', woId)).toEqual(['RECORD_RESULT']);
+    expect(await kindsFor('WT-APP5', woId)).toEqual([]);
+    expect(await kindsFor('WT-MGT6', woId)).toEqual([]);
   });
 
   it('review: the task moves from the performer to eligible reviewers; the performer and a level-2 colleague never get it', async () => {
