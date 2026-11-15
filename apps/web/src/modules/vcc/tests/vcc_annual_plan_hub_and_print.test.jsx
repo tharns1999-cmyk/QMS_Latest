@@ -1360,6 +1360,37 @@ describe('VCC Annual Plan Hub & Spoke Architecture and ISO Print View', () => {
       expect(planRow).toBeDefined();
       expect(planRow).toContain(0); // เกณฑ์ยอมรับ 0 ไม่หาย
       expect(planRow).toContain('ทวนสอบภายใน'); // แปลง INTERNAL เป็น ทวนสอบภายใน
+      expect(planRow).toContain('Supervisor'); // ค่าเริ่มต้นผู้รับผิดชอบแทน '-'
+    });
+
+    it('AnnualPlanPrintView แสดง Supervisor เป็นค่าเริ่มต้นในคอลัมน์ผู้รับผิดชอบเมื่อไม่ได้ระบุไว้', () => {
+      render(
+        <AnnualPlanPrintView
+          plan={{
+            id: 'plan-print-default-resp',
+            plan_year: 2026,
+            department: 'QC',
+            document_code: 'FM-QC-46',
+            revision: '00',
+            status: 'DRAFT'
+          }}
+          items={[
+            {
+              id: 'item-no-resp',
+              asset_code: 'QC-SUP-01',
+              asset_name: 'เครื่องชั่งทดสอบ',
+              planned_months: [3],
+              provider_name: 'ทวนสอบภายใน',
+              responsible_label: '   '
+            }
+          ]}
+          assets={[]}
+          onClose={() => {}}
+        />
+      );
+
+      const row = screen.getByText('QC-SUP-01').closest('tr');
+      expect(row).toHaveTextContent('Supervisor');
     });
   });
 

@@ -422,7 +422,7 @@ export const AnnualPlanPrintView = ({
                       );
                       const provider = formatProvider(item);
                       const frequency = item.frequency_label || item.frequency || 'ปีละ 1 ครั้ง';
-                      const responsible = item.responsible_name || item.responsible_person || item.responsible_label || '-';
+                      const responsible = item.responsible_name?.trim() || item.responsible_person?.trim() || item.responsible_label?.trim() || 'Supervisor';
                       const rawRemarks = item.remarks || item.remark || '-';
                       const remarks = String(rawRemarks).replace(/\[ข้อมูลทดสอบ\]\s*/g, '').trim() || '-';
 

@@ -152,7 +152,7 @@ export const exportAnnualPlansMultiSheet = (plans = [], allItems = [], year = ''
       : ((item.mpe != null && item.mpe !== '') ? item.mpe : '-');
     const provider = formatProvider(item);
     const freq = item.frequency_label || item.frequency || 'ปีละ 1 ครั้ง';
-    const responsible = item.responsible_name || item.responsible_person || item.responsible_label || '-';
+    const responsible = item.responsible_name?.trim() || item.responsible_person?.trim() || item.responsible_label?.trim() || 'Supervisor';
     const remarks = item.remarks || item.remark || '-';
     const yearVal = item.plan_year || planYear;
     const deptVal = item.department || item.dept || '-';

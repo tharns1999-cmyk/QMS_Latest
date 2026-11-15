@@ -261,13 +261,14 @@ export const generatePlanPdfBuffer = async (plan, items = [], signatories = {}) 
     });
 
     page.drawText('No.', { x: 42, y: y - 11, size: 7.5, font: fontBold, color: rgb(1, 1, 1) });
-    page.drawText('Asset Code', { x: 68, y: y - 11, size: 7.5, font: fontBold, color: rgb(1, 1, 1) });
-    page.drawText('Equipment Name', { x: 155, y: y - 11, size: 7.5, font: fontBold, color: rgb(1, 1, 1) });
-    page.drawText('Brand / Model', { x: 295, y: y - 11, size: 7.5, font: fontBold, color: rgb(1, 1, 1) });
-    page.drawText('MPE / Criteria', { x: 415, y: y - 11, size: 7.5, font: fontBold, color: rgb(1, 1, 1) });
-    page.drawText('Cal. Points', { x: 525, y: y - 11, size: 7.5, font: fontBold, color: rgb(1, 1, 1) });
-    page.drawText('Schedule (Months)', { x: 605, y: y - 11, size: 7.5, font: fontBold, color: rgb(1, 1, 1) });
-    page.drawText('Provider', { x: 710, y: y - 11, size: 7.5, font: fontBold, color: rgb(1, 1, 1) });
+    page.drawText('Asset Code', { x: 64, y: y - 11, size: 7.5, font: fontBold, color: rgb(1, 1, 1) });
+    page.drawText('Equipment Name', { x: 140, y: y - 11, size: 7.5, font: fontBold, color: rgb(1, 1, 1) });
+    page.drawText('Brand / Model', { x: 265, y: y - 11, size: 7.5, font: fontBold, color: rgb(1, 1, 1) });
+    page.drawText('MPE / Criteria', { x: 375, y: y - 11, size: 7.5, font: fontBold, color: rgb(1, 1, 1) });
+    page.drawText('Cal. Points', { x: 475, y: y - 11, size: 7.5, font: fontBold, color: rgb(1, 1, 1) });
+    page.drawText('Schedule', { x: 550, y: y - 11, size: 7.5, font: fontBold, color: rgb(1, 1, 1) });
+    page.drawText('Provider', { x: 625, y: y - 11, size: 7.5, font: fontBold, color: rgb(1, 1, 1) });
+    page.drawText('Responsible', { x: 715, y: y - 11, size: 7.5, font: fontBold, color: rgb(1, 1, 1) });
 
     y -= 20;
 
@@ -286,13 +287,14 @@ export const generatePlanPdfBuffer = async (plan, items = [], signatories = {}) 
     pageItems.forEach((item, idx) => {
       const globalIdx = pIdx * itemsPerPage + idx + 1;
       const noStr = String(globalIdx).padStart(2, '0');
-      const assetCode = safeBoldText(item.asset_code, '-').slice(0, 15);
-      const assetName = safeText(item.asset_name || item.asset_code, 'Instrument').slice(0, 26);
-      const brandModel = safeText(`${item.brand || ''} ${item.model || item.serial_no || ''}`.trim(), '-').slice(0, 22);
-      const mpeCriteria = safeText(item.mpe || item.acceptance_criteria, '-').slice(0, 20);
-      const points = safeText(item.calibration_points, '-').slice(0, 15);
+      const assetCode = safeBoldText(item.asset_code, '-').slice(0, 14);
+      const assetName = safeText(item.asset_name || item.asset_code, 'Instrument').slice(0, 23);
+      const brandModel = safeText(`${item.brand || ''} ${item.model || item.serial_no || ''}`.trim(), '-').slice(0, 19);
+      const mpeCriteria = safeText(item.mpe || item.acceptance_criteria, '-').slice(0, 18);
+      const points = safeText(item.calibration_points, '-').slice(0, 13);
       const months = safeBoldText(Array.isArray(item.planned_months) && item.planned_months.length > 0 ? item.planned_months.join(',') : '-', '-');
-      const provider = safeText(item.provider_name, 'In-house').slice(0, 16);
+      const provider = safeText(item.provider_name, 'In-house').slice(0, 14);
+      const responsible = safeText(item.responsible_person || item.responsible_label, 'Supervisor').slice(0, 15);
 
       // Alternating row background
       if (idx % 2 === 1) {
@@ -306,13 +308,14 @@ export const generatePlanPdfBuffer = async (plan, items = [], signatories = {}) 
       }
 
       page.drawText(noStr, { x: 42, y: y - 10, size: 7.5, font, color: rgb(0.2, 0.2, 0.2) });
-      page.drawText(assetCode, { x: 68, y: y - 10, size: 7.5, font: fontBold, color: rgb(0.1, 0.2, 0.4) });
-      page.drawText(assetName, { x: 155, y: y - 10, size: 7.5, font, color: rgb(0.2, 0.2, 0.2) });
-      page.drawText(brandModel, { x: 295, y: y - 10, size: 7.5, font, color: rgb(0.3, 0.3, 0.3) });
-      page.drawText(mpeCriteria, { x: 415, y: y - 10, size: 7.5, font, color: rgb(0.2, 0.2, 0.2) });
-      page.drawText(points, { x: 525, y: y - 10, size: 7.5, font, color: rgb(0.3, 0.3, 0.3) });
-      page.drawText(months, { x: 605, y: y - 10, size: 7.5, font: fontBold, color: rgb(0.1, 0.4, 0.2) });
-      page.drawText(provider, { x: 710, y: y - 10, size: 7.5, font, color: rgb(0.3, 0.3, 0.3) });
+      page.drawText(assetCode, { x: 64, y: y - 10, size: 7.5, font: fontBold, color: rgb(0.1, 0.2, 0.4) });
+      page.drawText(assetName, { x: 140, y: y - 10, size: 7.5, font, color: rgb(0.2, 0.2, 0.2) });
+      page.drawText(brandModel, { x: 265, y: y - 10, size: 7.5, font, color: rgb(0.3, 0.3, 0.3) });
+      page.drawText(mpeCriteria, { x: 375, y: y - 10, size: 7.5, font, color: rgb(0.2, 0.2, 0.2) });
+      page.drawText(points, { x: 475, y: y - 10, size: 7.5, font, color: rgb(0.3, 0.3, 0.3) });
+      page.drawText(months, { x: 550, y: y - 10, size: 7.5, font: fontBold, color: rgb(0.1, 0.4, 0.2) });
+      page.drawText(provider, { x: 625, y: y - 10, size: 7.5, font, color: rgb(0.3, 0.3, 0.3) });
+      page.drawText(responsible, { x: 715, y: y - 10, size: 7.5, font, color: rgb(0.2, 0.2, 0.2) });
 
       // Horizontal separator line
       page.drawLine({
@@ -1629,7 +1632,8 @@ export const registerVccPlanRoutes = (app, { requireAuth, audit }) => {
     const frequencyLabel = clean(body.frequency_label ?? 'รายปี', 100);
     const plannedMonths = parsePlannedMonths(body.planned_months);
     const responsibleDept = clean(body.responsible_dept, 20)?.toUpperCase();
-    const responsibleLabel = cleanOpt(body.responsible_label, 150);
+    const rawResponsibleLabel = cleanOpt(body.responsible_label ?? body.responsible_person, 150);
+    const responsibleLabel = rawResponsibleLabel === null ? null : (rawResponsibleLabel || 'Supervisor');
     const remarks = cleanOpt(body.remarks, 500);
     const mpe = cleanOpt(body.mpe, 150);
     const acceptanceCriteria = cleanOpt(body.acceptance_criteria, 255);
@@ -1962,7 +1966,8 @@ export const registerVccPlanRoutes = (app, { requireAuth, audit }) => {
       const providerName = clean(sel.provider_name ?? groupItem.provider_name ?? 'ทวนสอบภายใน', 150);
       const frequencyLabel = clean(sel.frequency_label ?? groupItem.frequency_label ?? 'รายปี', 100);
       const responsibleDept = clean(sel.responsible_dept ?? targetAsset.department ?? plan.department, 20)?.toUpperCase();
-      const responsibleLabel = cleanOpt(sel.responsible_label ?? groupItem.responsible_label ?? '', 150);
+      const rawResponsibleLabel = cleanOpt(sel.responsible_label ?? sel.responsible_person ?? groupItem.responsible_label ?? '', 150);
+      const responsibleLabel = rawResponsibleLabel === null ? null : (rawResponsibleLabel || 'Supervisor');
 
       if (plannedMonths === null) {
         return c.json({ error: `เดือนที่วางแผนของเครื่องมือ ${targetAsset.asset_code} ไม่ถูกต้อง` }, 400);

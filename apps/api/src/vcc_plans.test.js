@@ -738,13 +738,15 @@ describe('VCC Phase 2: Calibration Schedule Rules, Annual Plan Matrix & Plan App
 
       const detail = await call('GET', `/api/vcc/plans/${planId}`, 'VP-DCC');
       for (const it of detail.body.items || []) {
-        await call('POST', `/api/vcc/plans/${planId}/items`, 'VP-DCC', {
+        const addItemRes = await call('POST', `/api/vcc/plans/${planId}/items`, 'VP-DCC', {
           asset_id: it.asset_id,
           provider_name: 'ห้องปฏิบัติการภายใน',
           planned_months: [],
           responsible_dept: 'VPQC',
           remarks: 'เทอร์โมมิเตอร์มาตรฐาน ±0.5 °C'
         });
+        expect(addItemRes.status).toBe(201);
+        expect(addItemRes.body.item.responsible_label).toBe('Supervisor');
       }
 
       const submitRes = await call('POST', `/api/vcc/plans/${planId}/submit`, 'VP-DCC');
@@ -762,6 +764,26 @@ describe('VCC Phase 2: Calibration Schedule Rules, Annual Plan Matrix & Plan App
       expect(storedPdf).toBeTruthy();
       const buf = new Uint8Array(await storedPdf.arrayBuffer());
       expect(new TextDecoder().decode(buf.slice(0, 5))).toBe('%PDF-');
+
+      const { generatePlanPdfBuffer } = await import('./vccPlans.js');
+      const { PDFPage } = await import('pdf-lib');
+      const drawn = [];
+      const origDrawText = PDFPage.prototype.drawText;
+      PDFPage.prototype.drawText = function (text, opts) {
+        drawn.push(String(text));
+        return origDrawText.call(this, text, opts);
+      };
+      try {
+        await generatePlanPdfBuffer(
+          approveRes.body.plan,
+          [{ asset_code: 'PDF-SUP-01', asset_name: 'เครื่องชั่ง', planned_months: [3], provider_name: 'ทวนสอบภายใน', responsible_label: '' }],
+          {}
+        );
+      } finally {
+        PDFPage.prototype.drawText = origDrawText;
+      }
+      expect(drawn).toContain('Responsible');
+      expect(drawn).toContain('Supervisor');
     } finally {
       await env.DB.batch(
         ids.map((uid) =>

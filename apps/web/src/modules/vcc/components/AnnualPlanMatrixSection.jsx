@@ -207,7 +207,7 @@ const AnnualPlanMatrixSection = ({ activeDepartments = [], currentUser: propUser
     frequency_label: 'รายปี',
     planned_months: [1],
     responsible_dept: '',
-    responsible_label: userDept ? `${userDept} Sup.` : '',
+    responsible_label: 'Supervisor',
     remarks: ''
   });
   const [itemError, setItemError] = useState('');
@@ -500,7 +500,7 @@ const AnnualPlanMatrixSection = ({ activeDepartments = [], currentUser: propUser
         frequency_label: existingItem.frequency_label || 'รายปี',
         planned_months: [...(existingItem.planned_months || [1])],
         responsible_dept: existingItem.responsible_dept || activeDepartments[0]?.code || '',
-        responsible_label: existingItem.responsible_label || '',
+        responsible_label: existingItem.responsible_label?.trim() || 'Supervisor',
         remarks: existingItem.remarks || ''
       });
     } else {
@@ -511,7 +511,7 @@ const AnnualPlanMatrixSection = ({ activeDepartments = [], currentUser: propUser
         frequency_label: 'รายปี',
         planned_months: [1],
         responsible_dept: defaultRespDept,
-        responsible_label: defaultRespDept ? `${defaultRespDept} Sup.` : '',
+        responsible_label: 'Supervisor',
         remarks: ''
       });
     }
