@@ -3,6 +3,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { getPlatformProxy } from 'wrangler';
 import app from './index.js';
 import { hashPassword } from './password.js';
+import { generatePlanPdfBuffer } from './vccPlans.js';
 
 describe('VCC Phase 2: Calibration Schedule Rules, Annual Plan Matrix & Plan Approval', () => {
   let proxy;
@@ -671,6 +672,107 @@ describe('VCC Phase 2: Calibration Schedule Rules, Annual Plan Matrix & Plan App
       "SELECT COUNT(*) AS n FROM audit_log WHERE action = 'VCC_PLAN_REJECTED' AND json_extract(details, '$.plan_id') = ?"
     ).bind(planId).first();
     expect(auditCountRow.n).toBe(1);
+  });
+
+  it('generatePlanPdfBuffer embeds Thai Sarabun fonts and renders Thai text and symbols without WinAnsi error', async () => {
+    const pdfBytes = await generatePlanPdfBuffer(
+      {
+        id: 'PLAN-THAI-TEST',
+        plan_year: 2035,
+        department: 'ฝ่ายประกันและควบคุมคุณภาพ',
+        document_code: 'FM-QC-46',
+        revision: '01',
+        title: 'แผนการสอบเทียบประจำปี\r\nฝ่ายประกันและควบคุมคุณภาพ',
+        prepared_by_name: 'บีม',
+        reviewed_by_name: 'สมชาย ใจดี',
+        approved_by_name: 'กัญญา อนุมัติ',
+        approval_attempt_id: 'ATT-THAI-01'
+      },
+      [
+        {
+          asset_code: 'QC-THM-01',
+          asset_name: 'เทอร์โมมิเตอร์มาตรฐาน ±0.5 °C',
+          brand: 'ทดสอบ',
+          model: 'รุ่นที่ 1\tพิเศษ',
+          mpe: '±0.5 °C (เกณฑ์ยอมรับ)',
+          calibration_points: '0, 25, 100 °C',
+          planned_months: [1, 7],
+          provider_name: 'ห้องปฏิบัติการภายใน'
+        }
+      ],
+      {
+        preparer: { name: 'บีม', position: 'เจ้าหน้าที่ควบคุมคุณภาพ' },
+        reviewer: { name: 'สมชาย ใจดี', position: 'หัวหน้าแผนกตรวจสอบ' },
+        approver: { name: 'กัญญา อนุมัติ', position: 'ผู้จัดการฝ่ายประกันคุณภาพ' }
+      }
+    );
+
+    expect(pdfBytes).toBeInstanceOf(Uint8Array);
+    expect(pdfBytes.length).toBeGreaterThan(1000);
+    const header = new TextDecoder().decode(pdfBytes.slice(0, 5));
+    expect(header).toBe('%PDF-');
+  });
+
+  it('POST /api/vcc/plans/:id/approve succeeds with Thai signatory names and stores a valid %PDF- file in R2', async () => {
+    const origNames = {};
+    const ids = ['VP-DCC', 'VP-REV4', 'VP-APP6'];
+    for (const uid of ids) {
+      const row = await env.DB.prepare('SELECT name, position FROM users WHERE id = ?').bind(uid).first();
+      origNames[uid] = row;
+    }
+
+    try {
+      await env.DB.batch([
+        env.DB.prepare('UPDATE users SET name = ?, position = ? WHERE id = ?').bind('บีม', 'เจ้าหน้าที่ควบคุมเอกสาร', 'VP-DCC'),
+        env.DB.prepare('UPDATE users SET name = ?, position = ? WHERE id = ?').bind('สมชาย ใจดี', 'หัวหน้าแผนกควบคุมคุณภาพ', 'VP-REV4'),
+        env.DB.prepare('UPDATE users SET name = ?, position = ? WHERE id = ?').bind('กัญญา อนุมัติ', 'ผู้จัดการฝ่ายประกันคุณภาพ', 'VP-APP6')
+      ]);
+
+      const maxYearRow = await env.DB.prepare(
+        "SELECT COALESCE(MAX(plan_year), 2039) AS max_year FROM vcc_annual_plans WHERE department = 'VPQC'"
+      ).first();
+      const testYear = Math.max(2040, Number(maxYearRow?.max_year || 2039) + 1);
+      const planRes = await call('POST', '/api/vcc/plans', 'VP-DCC', { plan_year: testYear, department: 'VPQC' });
+      expect(planRes.status, JSON.stringify(planRes.body)).toBe(201);
+      const planId = planRes.body.plan.id;
+
+      const detail = await call('GET', `/api/vcc/plans/${planId}`, 'VP-DCC');
+      for (const it of detail.body.items || []) {
+        await call('POST', `/api/vcc/plans/${planId}/items`, 'VP-DCC', {
+          asset_id: it.asset_id,
+          provider_name: 'ห้องปฏิบัติการภายใน',
+          planned_months: [],
+          responsible_dept: 'VPQC',
+          remarks: 'เทอร์โมมิเตอร์มาตรฐาน ±0.5 °C'
+        });
+      }
+
+      const submitRes = await call('POST', `/api/vcc/plans/${planId}/submit`, 'VP-DCC');
+      expect(submitRes.status, JSON.stringify(submitRes.body)).toBe(200);
+
+      const reviewRes = await call('POST', `/api/vcc/plans/${planId}/review`, 'VP-REV4', { comment: 'ทบทวนเรียบร้อย' });
+      expect(reviewRes.status, JSON.stringify(reviewRes.body)).toBe(200);
+
+      const approveRes = await call('POST', `/api/vcc/plans/${planId}/approve`, 'VP-APP6', { comment: 'อนุมัติแผนภาษาไทย' });
+      expect(approveRes.status, JSON.stringify(approveRes.body)).toBe(200);
+      expect(approveRes.body.plan.status).toBe('APPROVED');
+      expect(approveRes.body.plan.pdf_file_key).toBeTruthy();
+
+      const storedPdf = await env.FILES.get(approveRes.body.plan.pdf_file_key);
+      expect(storedPdf).toBeTruthy();
+      const buf = new Uint8Array(await storedPdf.arrayBuffer());
+      expect(new TextDecoder().decode(buf.slice(0, 5))).toBe('%PDF-');
+    } finally {
+      await env.DB.batch(
+        ids.map((uid) =>
+          env.DB.prepare('UPDATE users SET name = ?, position = ? WHERE id = ?').bind(
+            origNames[uid]?.name ?? uid,
+            origNames[uid]?.position ?? '',
+            uid
+          )
+        )
+      );
+    }
   });
 });
 

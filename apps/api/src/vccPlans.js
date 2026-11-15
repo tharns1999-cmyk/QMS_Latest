@@ -5,6 +5,7 @@ import { getThresholds } from './approval.js';
 import { requireVccAccess, requireDccOnly, getUserDepartments, canReadVccDepartment, vccDeptScopeSql, VCC_DEPT_FORBIDDEN } from './vccAuth.js';
 import { generateWorkOrdersForApprovedPlan, buildWorkOrderReconciliationStatements } from './vccWorkOrders.js';
 import { fetchNotificationTasks } from './vccNotifications.js';
+import { embedThaiFonts, sanitizePdfText } from './utils/pdfThaiFont.js';
 
 const DCC_ONLY = { error: 'เฉพาะ DCC เท่านั้นที่ใช้งานส่วนนี้ได้' };
 const NOW = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`;
@@ -118,40 +119,36 @@ const planActions = (decide, user, plan) => [
 ];
 
 export const generatePlanPdfBuffer = async (plan, items = [], signatories = {}) => {
-  const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
+  const { PDFDocument, rgb } = await import('pdf-lib');
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const { font, fontBold } = await embedThaiFonts(doc);
 
-  const safeAscii = (text, fallback = '-') => {
-    if (!text) return fallback;
-    const cleaned = String(text).replace(/[^\x20-\x7E]/g, '').trim();
-    return cleaned || fallback;
-  };
+  const safeText = (text, fallback = '-') => sanitizePdfText(text, fallback, font);
+  const safeBoldText = (text, fallback = '-') => sanitizePdfText(text, fallback, fontBold);
 
-  const planYear = safeAscii(plan.plan_year, String(new Date().getFullYear()));
-  const dept = safeAscii(plan.department, 'GEN');
+  const planYear = safeText(plan.plan_year, String(new Date().getFullYear()));
+  const dept = safeText(plan.department, 'GEN');
   const defaultDocCode = `VCC-AP-${dept}-${planYear}`;
-  const docCode = safeAscii(plan.document_code || defaultDocCode, defaultDocCode);
-  const rev = safeAscii(plan.revision, '01');
-  const issueDate = safeAscii(plan.form_issue_date, '-');
-  const effectiveDate = safeAscii(plan.effective_date, '-');
-  const attemptId = safeAscii(plan.approval_attempt_id, 'N/A');
+  const docCode = safeText(plan.document_code || defaultDocCode, defaultDocCode);
+  const rev = safeText(plan.revision, '01');
+  const issueDate = safeText(plan.form_issue_date, '-');
+  const effectiveDate = safeText(plan.effective_date, '-');
+  const attemptId = safeText(plan.approval_attempt_id, 'N/A');
 
-  const rawTitle = safeAscii(plan.title, '');
+  const rawTitle = safeBoldText(plan.title, '');
   const title = rawTitle.length > 3 ? rawTitle : `ANNUAL VERIFICATION & CALIBRATION PLAN ${planYear} (${dept})`;
 
-  const prepName = safeAscii(signatories.preparer?.name, plan.prepared_by_name || plan.prepared_by || 'Preparer');
-  const prepPos = safeAscii(signatories.preparer?.position, plan.prepared_by_position || 'Quality Staff');
-  const prepDate = safeAscii(plan.prepared_at, '-');
+  const prepName = safeText(signatories.preparer?.name || plan.prepared_by_name || plan.prepared_by, 'Preparer');
+  const prepPos = safeText(signatories.preparer?.position || plan.prepared_by_position, 'Quality Staff');
+  const prepDate = safeText(plan.prepared_at, '-');
 
-  const revName = safeAscii(signatories.reviewer?.name, plan.reviewed_by_name || plan.reviewed_by || 'Reviewer');
-  const revPos = safeAscii(signatories.reviewer?.position, plan.reviewed_by_position || 'Department Reviewer');
-  const revDate = safeAscii(plan.reviewed_at, '-');
+  const revName = safeText(signatories.reviewer?.name || plan.reviewed_by_name || plan.reviewed_by, 'Reviewer');
+  const revPos = safeText(signatories.reviewer?.position || plan.reviewed_by_position, 'Department Reviewer');
+  const revDate = safeText(plan.reviewed_at, '-');
 
-  const appName = safeAscii(signatories.approver?.name, plan.approved_by_name || plan.approved_by || 'Approver');
-  const appPos = safeAscii(signatories.approver?.position, plan.approved_by_position || 'Management Approver');
-  const appDate = safeAscii(plan.approved_at, new Date().toISOString().slice(0, 10));
+  const appName = safeText(signatories.approver?.name || plan.approved_by_name || plan.approved_by, 'Approver');
+  const appPos = safeText(signatories.approver?.position || plan.approved_by_position, 'Management Approver');
+  const appDate = safeText(plan.approved_at, new Date().toISOString().slice(0, 10));
 
   // Pagination calculation (Landscape A4: 841.89 x 595.28)
   const itemsPerPage = 14;
@@ -170,7 +167,7 @@ export const generatePlanPdfBuffer = async (plan, items = [], signatories = {}) 
       color: rgb(0.08, 0.15, 0.3)
     });
 
-    page.drawText('QMS PORTAL · VERIFY & CALIBRATION CENTER (VCC)', {
+    page.drawText(safeBoldText('QMS PORTAL · VERIFY & CALIBRATION CENTER (VCC)', 'QMS PORTAL - VCC'), {
       x: 48,
       y: 554,
       size: 9,
@@ -289,13 +286,13 @@ export const generatePlanPdfBuffer = async (plan, items = [], signatories = {}) 
     pageItems.forEach((item, idx) => {
       const globalIdx = pIdx * itemsPerPage + idx + 1;
       const noStr = String(globalIdx).padStart(2, '0');
-      const assetCode = safeAscii(item.asset_code, '-').slice(0, 15);
-      const assetName = safeAscii(item.asset_name, item.asset_code || 'Instrument').slice(0, 26);
-      const brandModel = safeAscii(`${item.brand || ''} ${item.model || item.serial_no || ''}`.trim(), '-').slice(0, 22);
-      const mpeCriteria = safeAscii(item.mpe || item.acceptance_criteria || '-', '-').slice(0, 20);
-      const points = safeAscii(item.calibration_points || '-', '-').slice(0, 15);
-      const months = Array.isArray(item.planned_months) && item.planned_months.length > 0 ? item.planned_months.join(',') : '-';
-      const provider = safeAscii(item.provider_name, 'In-house').slice(0, 16);
+      const assetCode = safeBoldText(item.asset_code, '-').slice(0, 15);
+      const assetName = safeText(item.asset_name || item.asset_code, 'Instrument').slice(0, 26);
+      const brandModel = safeText(`${item.brand || ''} ${item.model || item.serial_no || ''}`.trim(), '-').slice(0, 22);
+      const mpeCriteria = safeText(item.mpe || item.acceptance_criteria, '-').slice(0, 20);
+      const points = safeText(item.calibration_points, '-').slice(0, 15);
+      const months = safeBoldText(Array.isArray(item.planned_months) && item.planned_months.length > 0 ? item.planned_months.join(',') : '-', '-');
+      const provider = safeText(item.provider_name, 'In-house').slice(0, 16);
 
       // Alternating row background
       if (idx % 2 === 1) {
