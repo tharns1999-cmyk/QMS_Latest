@@ -24,9 +24,9 @@ import {
   reviewVccPlan,
   approveVccPlan,
   rejectVccPlan,
-  syncVccTasks,
-  isUserAuthorizedForPlanDept
+  syncVccTasks
 } from '../api/vccPlanApi';
+import { getUserDeptCodes } from '../utils/departmentScope';
 import { getPlanStatusLabel, getDueDateRuleLabel } from '../utils/planLabels';
 import { fetchVccWorkTasks, syncVccWorkTasks } from '../api/vccWorkOrderApi';
 import { formatVccDueDate } from '../utils/vccDateUtils';
@@ -203,34 +203,32 @@ export const VccTaskInboxSection = () => {
         };
       }
       const userLevel = Number(currentUser.approval_level ?? currentUser.approvalLevel ?? 1);
-      const isDeptAllowed = isUserAuthorizedForPlanDept(currentUser, plan.department);
-      const isOverrideAdmin = Boolean(currentUser.isDcc || currentUser.isQmr || userLevel >= 6);
+      const userDepts = getUserDeptCodes(currentUser);
+      const inDept = userDepts.includes(String(plan.department || '').toUpperCase());
+      const isDirectReviewer = Boolean(plan.assigned_reviewer_id && currentUser.id === plan.assigned_reviewer_id);
+      const isDirectApprover = Boolean(plan.assigned_approver_id && currentUser.id === plan.assigned_approver_id);
 
-      const isAssignedReviewer = plan.assigned_reviewer_id
-        ? currentUser.id === plan.assigned_reviewer_id || isOverrideAdmin
-        : true;
-      const isAssignedApprover = plan.assigned_approver_id
-        ? currentUser.id === plan.assigned_approver_id || isOverrideAdmin
-        : true;
+      const isAssignedReviewer = plan.assigned_reviewer_id ? isDirectReviewer : true;
+      const isAssignedApprover = plan.assigned_approver_id ? isDirectApprover : true;
 
-      const canReview = plan.allowedActions ? !currentUser.vccReadOnly && plan.allowedActions.includes('REVIEW') :
-        plan.status === 'PENDING_REVIEW' &&
-        isDeptAllowed &&
-        isAssignedReviewer &&
-        currentUser.id !== plan.prepared_by &&
-        userLevel >= (thresholds.required_reviewer_level || 4);
+      const canReview = (inDept || isDirectReviewer) && isAssignedReviewer && (
+        plan.allowedActions ? !currentUser.vccReadOnly && plan.allowedActions.includes('REVIEW') :
+          plan.status === 'PENDING_REVIEW' &&
+          currentUser.id !== plan.prepared_by &&
+          userLevel >= (thresholds.required_reviewer_level || 4)
+      );
 
-      const canApprove = plan.allowedActions ? !currentUser.vccReadOnly && plan.allowedActions.includes('APPROVE') :
-        plan.status === 'PENDING_APPROVAL' &&
-        isDeptAllowed &&
-        isAssignedApprover &&
-        currentUser.id !== plan.prepared_by &&
-        currentUser.id !== plan.reviewed_by &&
-        userLevel >= (thresholds.required_approver_level || 5);
+      const canApprove = (inDept || isDirectApprover) && isAssignedApprover && (
+        plan.allowedActions ? !currentUser.vccReadOnly && plan.allowedActions.includes('APPROVE') :
+          plan.status === 'PENDING_APPROVAL' &&
+          currentUser.id !== plan.prepared_by &&
+          currentUser.id !== plan.reviewed_by &&
+          userLevel >= (thresholds.required_approver_level || 5)
+      );
 
       const canRevise =
         !currentUser.vccReadOnly && plan.status === 'REJECTED' &&
-        (currentUser.id === plan.prepared_by || isOverrideAdmin || isDeptAllowed);
+        (currentUser.id === plan.prepared_by || inDept);
 
       const isMyActionable = canReview || canApprove || canRevise;
 

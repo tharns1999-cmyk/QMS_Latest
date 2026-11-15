@@ -120,4 +120,26 @@ describe('VCC task inbox — work-order tasks', () => {
     await waitFor(() => expect(screen.getAllByText('WO-T-PEND').length).toBeGreaterThan(1)); // table row + drawer
     expect(screen.getByRole('tab', { name: /ปิดงานแล้ว/ })).toHaveAttribute('aria-selected', 'true');
   });
+
+  it('DCC Admin (DC, L4) does not see QC tasks in Task Inbox (badge 0), while QC L4 sees RECORD_RESULT', async () => {
+    const { fetchVccWorkTasks } = await import('../api/vccWorkOrderApi');
+    useStore.setState({
+      currentUser: { id: 'dc4', name: 'ธนาวุฒิ', department: 'DC', approval_level: 4, approvalLevel: 4, isDcc: true }
+    });
+    const dcTasks = await fetchVccWorkTasks();
+    expect(dcTasks).toEqual([]);
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/vcc/tasks']}>
+        <AssetRegisterPage />
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(screen.queryByTestId('vcc-work-task-RECORD_RESULT:wo-open')).not.toBeInTheDocument());
+    expect(screen.queryByTestId('vcc-work-task-RELEASE_HOLD:wo-hold')).not.toBeInTheDocument();
+    unmount();
+
+    useStore.setState({ currentUser: user('qc4', 4) });
+    const qcTasks = await fetchVccWorkTasks();
+    expect(qcTasks.some((t) => t.id === 'RECORD_RESULT:wo-open')).toBe(true);
+  });
 });

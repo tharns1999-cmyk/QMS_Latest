@@ -2833,9 +2833,13 @@ export const registerVccPlanRoutes = (app, { requireAuth, audit }) => {
 
     const tasks = [];
     const decide = await getPlanDecisionCheck(db);
+    const userDepts = getUserDepartments(user);
     for (const p of (pendingPlans || [])) {
-        if (p.status === 'PENDING_REVIEW') {
-        if (!decide(user, p, true)) {
+      const planDept = String(p.department || '').toUpperCase();
+      const inDept = userDepts.includes(planDept);
+      if (p.status === 'PENDING_REVIEW') {
+        const isAssignedDirect = Boolean(p.assigned_reviewer_id && user.id === p.assigned_reviewer_id);
+        if (!decide(user, p, true) && (inDept || isAssignedDirect)) {
           tasks.push({
             id: `api-vcc-plan-${p.id}-review`,
             planId: p.id,
@@ -2864,7 +2868,8 @@ export const registerVccPlanRoutes = (app, { requireAuth, audit }) => {
           });
         }
       } else if (p.status === 'PENDING_APPROVAL') {
-        if (!decide(user, p, false)) {
+        const isAssignedDirect = Boolean(p.assigned_approver_id && user.id === p.assigned_approver_id);
+        if (!decide(user, p, false) && (inDept || isAssignedDirect)) {
           tasks.push({
             id: `api-vcc-plan-${p.id}-approve`,
             planId: p.id,
@@ -2893,7 +2898,7 @@ export const registerVccPlanRoutes = (app, { requireAuth, audit }) => {
           });
         }
       } else if (p.status === 'REJECTED') {
-        if (user.id === p.prepared_by || user.isDcc || user.isQmr) {
+        if (user.id === p.prepared_by || inDept) {
           tasks.push({
             id: `api-vcc-plan-${p.id}-revise`,
             planId: p.id,

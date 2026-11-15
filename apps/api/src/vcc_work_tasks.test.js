@@ -93,7 +93,8 @@ describe('VCC work-order task inbox (/api/vcc/work-tasks)', () => {
 
   it('record result: L4 and below in department see open work order; L5+ and other departments do not in inbox; still visible in work-orders', async () => {
     const { woId } = await newWorkOrder('REC');
-    for (const who of ['WT-L2', 'WT-REV4', 'WT-DCC']) expect(await kindsFor(who, woId)).toEqual(['RECORD_RESULT']);
+    for (const who of ['WT-L2', 'WT-REV4']) expect(await kindsFor(who, woId)).toEqual(['RECORD_RESULT']);
+    expect(await kindsFor('WT-DCC', woId)).toEqual([]);
     expect(await kindsFor('WT-APP5', woId)).toEqual([]);
     expect(await kindsFor('WT-MGT6', woId)).toEqual([]);
     expect(await kindsFor('WT-LB4', woId)).toEqual([]);
@@ -130,7 +131,7 @@ describe('VCC work-order task inbox (/api/vcc/work-tasks)', () => {
     // sending it back gives the performer (and DCC) a revise task, and removes the review task
     expect((await call('POST', `/api/vcc/work-orders/${woId}/reject`, 'WT-REV4', { reason: 'แนบใบรับรองผิด' })).status).toBe(200);
     expect(await kindsFor('WT-L2', woId)).toEqual(['REVISE_RESULT']);
-    expect(await kindsFor('WT-DCC', woId)).toEqual(['REVISE_RESULT']);
+    expect(await kindsFor('WT-DCC', woId)).toEqual([]);
     expect(await kindsFor('WT-REV4', woId)).toEqual([]);
   });
 
@@ -191,5 +192,16 @@ describe('VCC work-order task inbox (/api/vcc/work-tasks)', () => {
     expect(mine.link).toBe(`/vcc/work-orders?wo=${woId}`);
     const ids = res.body.tasks.map((t) => t.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('DCC Admin (DC) and MGT L6 do not see QC work orders in Task Inbox, but still see them in /api/vcc/work-orders', async () => {
+    const { woId } = await newWorkOrder('SCOPE');
+    expect(await kindsFor('WT-DCC', woId)).toEqual([]);
+    expect(await kindsFor('WT-MGT6', woId)).toEqual([]);
+    expect(await kindsFor('WT-REV4', woId)).toEqual(['RECORD_RESULT']);
+
+    const woList = await call('GET', '/api/vcc/work-orders', 'WT-DCC');
+    expect(woList.status).toBe(200);
+    expect(woList.body.workOrders.some((w) => w.id === woId)).toBe(true);
   });
 });

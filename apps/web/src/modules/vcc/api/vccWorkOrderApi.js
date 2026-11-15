@@ -11,8 +11,8 @@ import {
   getLocalAudit,
   appendLocalAudit
 } from './vccApi';
-import { computeDueDateForMonth, getLocalPlans, getLocalPlanItems, syncVccTasks as syncVccPlanTasks, isUserAuthorizedForPlanDept } from './vccPlanApi';
-import { canManageVccAsset } from '../utils/departmentScope';
+import { computeDueDateForMonth, getLocalPlans, getLocalPlanItems, syncVccTasks as syncVccPlanTasks } from './vccPlanApi';
+import { canManageVccAsset, getUserDeptCodes } from '../utils/departmentScope';
 import { canReleaseWorkOrderHold, canApproveReschedule } from '../utils/workOrderPermissions';
 import { saveVccPdfFile, getVccPdfBlob } from '../utils/vccFileStorage';
 
@@ -203,6 +203,7 @@ export const fetchVccWorkTasks = async () => {
   if (isApiMode) return (await apiGet('/api/vcc/work-tasks')).tasks || [];
   const user = assertLocalVccAccess();
   const userLevel = Number(user?.approval_level ?? user?.level ?? 1);
+  const userDepts = getUserDeptCodes(user);
   const thresholds = getLocalWoThresholds();
   const horizon = new Date(Date.now() + WORK_TASK_LEAD_DAYS * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }); // YYYY-MM-DD, Thai date like the API
   const allAssets = getLocalAssets();
@@ -212,7 +213,7 @@ export const fetchVccWorkTasks = async () => {
   const tasks = [];
   for (const raw of getLocalWos()) {
     const wo = enrichLocalWo(raw, allAssets, deptMap, allPlans);
-    if (!isUserAuthorizedForPlanDept(user, wo.department)) continue;
+    if (!userDepts.includes(String(wo.department || '').toUpperCase())) continue;
     const add = (kind, extra = {}) => tasks.push({
       id: `${kind}:${wo.id}`, kind, wo_id: wo.id, wo_code: wo.wo_code, asset_code: wo.asset_code, asset_name: wo.asset_name,
       department: wo.department, due_date: wo.due_date, result_status: wo.result_status,

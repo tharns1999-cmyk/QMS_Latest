@@ -2232,6 +2232,7 @@ export const registerVccWorkOrderRoutes = (app, { requireAuth, audit }) => {
     const settings = await readWorkOrderSettings(db);
     const thresholds = await getThresholds(db, settings.approval_doc_type);
     const userLevel = Number(user?.approval_level ?? user?.level ?? 1);
+    const userDepts = getUserDepartments(user);
     const horizon = getBangkokDateString(new Date(Date.now() + WORK_TASK_LEAD_DAYS * 86400000));
 
     const { results: wos } = await db.prepare(`
@@ -2267,7 +2268,7 @@ export const registerVccWorkOrderRoutes = (app, { requireAuth, audit }) => {
     });
 
     for (const wo of wos || []) {
-      if (!isUserAuthorizedForPlanDept(user, wo.department)) continue;
+      if (!userDepts.includes(String(wo.department || '').toUpperCase())) continue;
       const isPerformer = user.id === wo.performed_by;
       if (wo.status === 'OPEN' || wo.status === 'SCHEDULED') {
         // Operational execution tasks belong in Task Inbox only for L4 and below (L5+ supervise via Work Orders view)
@@ -2282,7 +2283,7 @@ export const registerVccWorkOrderRoutes = (app, { requireAuth, audit }) => {
     }
 
     for (const r of requests || []) {
-      if (!isUserAuthorizedForPlanDept(user, r.department)) continue;
+      if (!userDepts.includes(String(r.department || '').toUpperCase())) continue;
       if (user.id === r.performed_by || user.id === r.requested_by) continue;
       if (userLevel < Math.max(4, thresholds.required_reviewer_level || 4)) continue;
       let proposed = {};

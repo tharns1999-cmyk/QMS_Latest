@@ -1,6 +1,7 @@
 import { apiGet, apiPost, apiPut, apiDelete, isApiMode } from '../../../api/client';
 import useStore from '../../../store/useStore';
 import { isSameDepartment } from '../../dcc/utils/taskFilter';
+import { getUserDeptCodes } from '../utils/departmentScope';
 import {
   readJson,
   writeJson,
@@ -393,13 +394,15 @@ export const generateLocalVccTasks = (user) => {
   const settings = getLocalPlanSettings();
   const thresholds = getLocalThresholds(settings.approval_doc_type);
   const userLevel = Number(user.approval_level ?? user.approvalLevel ?? 1);
+  const userDepts = getUserDeptCodes(user);
   const tasks = [];
 
   for (const p of allPlans) {
-    const isDeptAllowed = isUserAuthorizedForPlanDept(user, p.department);
+    const inDept = userDepts.includes(String(p.department || '').toUpperCase());
     if (p.status === 'PENDING_REVIEW') {
-      const isAssigned = p.assigned_reviewer_id ? (user.id === p.assigned_reviewer_id || user.isDcc || user.isQmr || userLevel >= 6) : true;
-      if (isAssigned && isDeptAllowed && user.id !== p.prepared_by && userLevel >= thresholds.required_reviewer_level) {
+      const isDirectlyAssigned = Boolean(p.assigned_reviewer_id && user.id === p.assigned_reviewer_id);
+      const isAssigned = p.assigned_reviewer_id ? isDirectlyAssigned : true;
+      if (isAssigned && (inDept || isDirectlyAssigned) && user.id !== p.prepared_by && userLevel >= thresholds.required_reviewer_level) {
         tasks.push({
           id: `api-vcc-plan-${p.id}-review`,
           planId: p.id,
@@ -428,8 +431,9 @@ export const generateLocalVccTasks = (user) => {
         });
       }
     } else if (p.status === 'PENDING_APPROVAL') {
-      const isAssigned = p.assigned_approver_id ? (user.id === p.assigned_approver_id || user.isDcc || user.isQmr || userLevel >= 6) : true;
-      if (isAssigned && isDeptAllowed && user.id !== p.prepared_by && user.id !== p.reviewed_by && userLevel >= thresholds.required_approver_level) {
+      const isDirectlyAssigned = Boolean(p.assigned_approver_id && user.id === p.assigned_approver_id);
+      const isAssigned = p.assigned_approver_id ? isDirectlyAssigned : true;
+      if (isAssigned && (inDept || isDirectlyAssigned) && user.id !== p.prepared_by && user.id !== p.reviewed_by && userLevel >= thresholds.required_approver_level) {
         tasks.push({
           id: `api-vcc-plan-${p.id}-approve`,
           planId: p.id,
@@ -458,7 +462,7 @@ export const generateLocalVccTasks = (user) => {
         });
       }
     } else if (p.status === 'REJECTED') {
-      if (user.id === p.prepared_by || user.isDcc || user.isQmr) {
+      if (user.id === p.prepared_by || inDept) {
         tasks.push({
           id: `api-vcc-plan-${p.id}-revise`,
           planId: p.id,
