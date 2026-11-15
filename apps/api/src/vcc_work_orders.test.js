@@ -230,17 +230,13 @@ describe('VCC Phase 3: Work Orders, Execution, Review, Close & Hold/NC Control',
     expect(submitted.body.workOrder.closed_by).toBe('VWO-DCC');
     expect(submitted.body.workOrder.verified_by).toBeNull();
 
-    // Performer cannot approve own work order
-    expect((await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'VWO-DCC')).status).toBe(403);
+    // Calling /approve on a PASS work order already closed by submit-result is refused (409)
+    expect((await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'VWO-DCC')).status).toBe(409);
 
-    // Reviewer approves -> status becomes CLOSED and plan item Act. row updates
-    const approved = await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'VWO-REV4', {
+    const approveAgain = await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'VWO-REV4', {
       comment: 'ตรวจใบรับรองครบถ้วน'
     });
-    expect(approved.status).toBe(200);
-    expect(approved.body.workOrder.status).toBe('CLOSED');
-    expect(approved.body.workOrder.verified_by).toBe('VWO-REV4');
-    expect(approved.body.workOrder.closed_by).toBe('VWO-REV4');
+    expect(approveAgain.status).toBe(409);
 
     const planDetail = await call('GET', `/api/vcc/plans/${planId}`, 'VWO-DCC');
     const updatedScItem = planDetail.body.items.find((i) => i.id === scItemRes.body.item.id);
@@ -291,15 +287,14 @@ describe('VCC Phase 3: Work Orders, Execution, Review, Close & Hold/NC Control',
       result_remarks: 'ค่าคลาดเคลื่อน +0.08 mm เกินเกณฑ์'
     });
     expect(failSubmit.status).toBe(200);
+    expect(failSubmit.body.workOrder.status).toBe('CLOSED');
     expect(failSubmit.body.workOrder.nc_status).toBe('OPEN');
 
-    // Even after Reviewer closes the work order administratively, nc_status remains OPEN
-    const closedWo = await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'VWO-REV4', {
+    // Already CLOSED on FAIL -> calling /approve again is refused (409), and nc_status remains OPEN
+    const redundantApprove = await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'VWO-REV4', {
       comment: 'รับทราบผลไม่ผ่าน กักเครื่องมือไว้ก่อน'
     });
-    expect(closedWo.status).toBe(200);
-    expect(closedWo.body.workOrder.status).toBe('CLOSED');
-    expect(closedWo.body.workOrder.nc_status).toBe('OPEN');
+    expect(redundantApprove.status).toBe(409);
 
     // Cannot open a new work order on a held asset
     const blockedNewWo = await call('POST', '/api/vcc/work-orders', 'VWO-DCC', {

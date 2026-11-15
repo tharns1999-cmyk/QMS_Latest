@@ -268,24 +268,16 @@ describe('VCC Multi-Department Access & Approval Workflow (RBAC & SoD)', () => {
     expect(resultRes.body.workOrder.status).toBe('CLOSED');
     expect(resultRes.body.workOrder.performed_by).toBe('QC-STAFF');
 
-    // SoD Check: QC Staff cannot inspect/approve their own work order result
-    const staffSelfApproveWo = await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'QC-STAFF', { comment: 'ตรวจรับเอง' });
-    expect(staffSelfApproveWo.status).toBe(403);
-    expect(staffSelfApproveWo.body.error).toMatch(/ผู้บันทึกผลไม่สามารถตรวจรับและอนุมัติปิดใบสั่งงานของตนเองได้/);
+    // Calling /approve on a PASS work order already closed by submit-result is refused (409)
+    const approveClosedBlocked = await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'QC-LEAD', { comment: 'ตรวจรับถูกต้อง ใบเซอร์ครบถ้วน' });
+    expect(approveClosedBlocked.status).toBe(409);
 
-    // Step G: QC Supervisor (QC-LEAD, L4) inspects and closes work order
-    const leadApproveWo = await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'QC-LEAD', { comment: 'ตรวจรับถูกต้อง ใบเซอร์ครบถ้วน' });
-    expect(leadApproveWo.status).toBe(200);
-    expect(leadApproveWo.body.workOrder.status).toBe('CLOSED');
-    expect(leadApproveWo.body.workOrder.reviewed_by).toBe('QC-LEAD');
-
-    // Verify audit log has complete trail
+    // Verify audit log has complete trail for creation and result submission
     const auditRes = await call('GET', `/api/vcc/work-orders/${woId}`, 'QC-LEAD');
     expect(auditRes.status).toBe(200);
     const actions = auditRes.body.history.map((h) => h.action);
     expect(actions).toContain('VCC_WO_CREATED');
     expect(actions).toContain('VCC_WO_RESULT_SUBMITTED');
-    expect(actions).toContain('VCC_WO_APPROVED');
   });
 
   it('5. Enforces L5+ requirement for NC Hold Release (QC Supervisor cannot release, QA Manager can)', async () => {
@@ -307,17 +299,16 @@ describe('VCC Multi-Department Access & Approval Workflow (RBAC & SoD)', () => {
     });
     const woId = woRes.body.workOrder.id;
 
-    // Submit FAIL result
-    await call('POST', `/api/vcc/work-orders/${woId}/submit-result`, 'QC-STAFF', {
+    // Submit FAIL result -> closes work order directly and triggers ON_HOLD with open NC
+    const failSubmit = await call('POST', `/api/vcc/work-orders/${woId}/submit-result`, 'QC-STAFF', {
       performed_at: '2026-04-10',
       result_status: 'FAIL',
       certificate_no: 'CERT-FAIL-001',
       acceptance_criteria: '± 0.5 °C',
       result_remarks: 'ค่าคลาดเคลื่อนเกินเกณฑ์ ±1.8 °C'
     });
+    expect(failSubmit.status).toBe(200);
 
-    // Close work order -> triggers ON_HOLD with open NC
-    await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'QC-LEAD', { comment: 'รับทราบผลไม่ผ่าน เข้าสู่กระบวนการระงับใช้' });
     const closedWo = await call('GET', `/api/vcc/work-orders/${woId}`, 'QC-LEAD');
     expect(closedWo.body.workOrder.status).toBe('CLOSED');
     expect(closedWo.body.workOrder.nc_status).toBe('OPEN');
@@ -445,7 +436,6 @@ describe('VCC Multi-Department Access & Approval Workflow (RBAC & SoD)', () => {
     await call('POST', `/api/vcc/work-orders/${woId}/submit-result`, 'QC-STAFF', {
       performed_at: '2026-04-10', result_status: 'PASS', certificate_no: 'CERT-DETAIL-001', acceptance_criteria: '± 0.5 °C'
     });
-    await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'QC-LEAD', { comment: 'ตรวจรับ' });
     const req = await call('POST', `/api/vcc/work-orders/${woId}/amendment-requests`, 'QC-LEAD', { amendment_reason: 'แก้เลขใบรับรอง' });
     expect(req.status).toBe(201);
 

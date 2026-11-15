@@ -637,5 +637,40 @@ describe('VCC Phase 2: Calibration Schedule Rules, Annual Plan Matrix & Plan App
       await env.DB.prepare("UPDATE settings SET value = ? WHERE key = 'vcc_document_profiles'").bind(origProfiles).run();
     }
   });
+
+  it('concurrent rejections leave one REJECTED status (409 for loser) and exactly one VCC_PLAN_REJECTED audit row', async () => {
+    const planRes = await call('POST', '/api/vcc/plans', 'VP-DCC', { plan_year: 2034, department: 'VPQC' });
+    expect(planRes.status, JSON.stringify(planRes.body)).toBe(201);
+    const planId = planRes.body.plan.id;
+
+    const detail = await call('GET', `/api/vcc/plans/${planId}`, 'VP-DCC');
+    for (const it of detail.body.items || []) {
+      await call('POST', `/api/vcc/plans/${planId}/items`, 'VP-DCC', {
+        asset_id: it.asset_id,
+        provider_name: 'ทวนสอบภายใน',
+        planned_months: [],
+        responsible_dept: 'VPQC',
+        remarks: '[ข้อมูลทดสอบ] ทดสอบปฏิเสธพร้อมกัน'
+      });
+    }
+
+    const submitRes = await call('POST', `/api/vcc/plans/${planId}/submit`, 'VP-DCC');
+    expect(submitRes.status, JSON.stringify(submitRes.body)).toBe(200);
+    expect(submitRes.body.plan.status).toBe('PENDING_REVIEW');
+
+    const [r1, r2] = await Promise.all([
+      call('POST', `/api/vcc/plans/${planId}/reject`, 'VP-REV4', { reason: 'ส่งกลับพร้อมกัน 1' }),
+      call('POST', `/api/vcc/plans/${planId}/reject`, 'VP-REV4', { reason: 'ส่งกลับพร้อมกัน 2' })
+    ]);
+    expect([r1.status, r2.status].sort()).toEqual([200, 409]);
+
+    const after = await call('GET', `/api/vcc/plans/${planId}`, 'VP-DCC');
+    expect(after.body.plan.status).toBe('REJECTED');
+
+    const auditCountRow = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM audit_log WHERE action = 'VCC_PLAN_REJECTED' AND json_extract(details, '$.plan_id') = ?"
+    ).bind(planId).first();
+    expect(auditCountRow.n).toBe(1);
+  });
 });
 

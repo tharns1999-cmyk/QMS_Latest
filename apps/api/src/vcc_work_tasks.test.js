@@ -126,9 +126,7 @@ describe('VCC work-order task inbox (/api/vcc/work-tasks)', () => {
     expect((await call('POST', `/api/vcc/work-orders/${woId}/submit-result`, 'WT-PERF5', result('FAIL'))).status).toBe(200);
     // Closed on FAIL with open NC -> approver gets release hold task immediately
     expect(await kindsFor('WT-APP5', woId)).toEqual(['RELEASE_HOLD']);
-    expect((await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'WT-REV4', { comment: 'ตรวจรับ' })).status).toBe(200);
 
-    expect(await kindsFor('WT-APP5', woId)).toEqual(['RELEASE_HOLD']);
     expect(await kindsFor('WT-REV4', woId)).toEqual([]); // level 4 is below the approver level
     expect(await kindsFor('WT-PERF5', woId)).toEqual([]); // the performer cannot release their own result
     expect((await call('POST', `/api/vcc/work-orders/${woId}/release-hold`, 'WT-PERF5', release)).status).toBe(403);
@@ -142,7 +140,6 @@ describe('VCC work-order task inbox (/api/vcc/work-tasks)', () => {
   it('amendment approval: listed for an eligible approver who is neither the performer nor the requester; FAIL needs approver level', async () => {
     const { woId } = await newWorkOrder('AMD');
     expect((await call('POST', `/api/vcc/work-orders/${woId}/submit-result`, 'WT-PERF5', result('PASS'))).status).toBe(200);
-    expect((await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'WT-REV4', { comment: 'ตรวจรับ' })).status).toBe(200);
     expect(await kindsFor('WT-APP5', woId)).toEqual([]); // closed and fine: nothing to do
 
     const req = await call('POST', `/api/vcc/work-orders/${woId}/amendment-requests`, 'WT-REV4', { amendment_reason: 'แก้เลขใบรับรองพิมพ์ผิด', certificate_no: `CERT-FIX-${RUN}` });
@@ -164,7 +161,6 @@ describe('VCC work-order task inbox (/api/vcc/work-tasks)', () => {
   it('amending a FAIL result is only listed for approver level, matching the endpoint', async () => {
     const { woId } = await newWorkOrder('AMF');
     await call('POST', `/api/vcc/work-orders/${woId}/submit-result`, 'WT-PERF5', result('FAIL'));
-    await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'WT-REV4', { comment: 'ตรวจรับ' });
     await call('POST', `/api/vcc/work-orders/${woId}/release-hold`, 'WT-APP5', release);
     const req = await call('POST', `/api/vcc/work-orders/${woId}/amendment-requests`, 'WT-REV4', { amendment_reason: 'แก้ข้อสังเกต', result_remarks: 'ปรับข้อความ' });
     expect(req.status).toBe(201);

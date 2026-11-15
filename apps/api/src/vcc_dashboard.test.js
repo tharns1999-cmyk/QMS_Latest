@@ -115,17 +115,15 @@ describe('VCC Phase 4: Dashboard KPI, Notification Policy, Audit Log & CSV Expor
     expect(dashOverdue.status).toBe(200);
     expect(dashOverdue.body.alerts.some((a) => a.wo_id === woId && a.alert_type === 'OVERDUE')).toBe(true);
 
-    // 5. Submit result performed on time (2026-06-28 <= 2026-06-30) and close via reviewer
-    await call('POST', `/api/vcc/work-orders/${woId}/submit-result`, 'VDS-DCC', {
+    // 5. Submit result performed on time (2026-06-28 <= 2026-06-30) -> closes immediately
+    const submitRes = await call('POST', `/api/vcc/work-orders/${woId}/submit-result`, 'VDS-DCC', {
       performed_at: '2026-06-28',
       result_status: 'PASS',
       certificate_no: 'CERT-DS-2026-01',
       acceptance_criteria: '± 0.02 mm'
     });
-    const closeRes = await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'VDS-REV4', {
-      review_comment: 'ตรวจรับเรียบร้อย'
-    });
-    expect(closeRes.status).toBe(200);
+    expect(submitRes.status).toBe(200);
+    expect(submitRes.body.workOrder.status).toBe('CLOSED');
 
     // 6. Closed work order no longer triggers OVERDUE or DUE_SOON alerts, and increments on_time_count
     const dashAfterClose = await call('GET', '/api/vcc/dashboard?year=2026&reference_date=2026-07-05', 'VDS-DCC');

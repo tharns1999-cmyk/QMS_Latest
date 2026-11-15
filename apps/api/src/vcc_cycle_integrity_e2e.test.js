@@ -341,11 +341,7 @@ describe('VCC Phase 2.5: Stable Planned Cycle Identity, Reconciliation & E2E Ver
       result_remarks: 'ผ่านเกณฑ์มาตรฐานสมบูรณ์'
     });
     expect(submitResultRes.status).toBe(200);
-
-    const closeRes = await call('POST', `/api/vcc/work-orders/${closedWoId}/approve`, 'E2E-QC-SUP', {
-      comment: 'อนุมัติปิดใบงานผลการสอบเทียบ'
-    });
-    expect(closeRes.status).toBe(200);
+    expect(submitResultRes.body.workOrder.status).toBe('CLOSED');
 
     // 3) Ambiguous: Create TWO separate manual work orders for Month 8
     const ambWo1 = await call('POST', '/api/vcc/work-orders', 'E2E-QC-STAFF', {

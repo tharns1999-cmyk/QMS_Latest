@@ -157,8 +157,7 @@ describe('Dynamic module governance: real D1, central RBAC and existing VCC work
     expect((await call('GET',`/api/vcc/plans/${planId}`,'reviewer')).status).toBe(200);
     const recorded=await call('POST',`/api/vcc/work-orders/${workOrderId}/submit-result`,'en',{result_status:'PASS',performed_at:'2026-11-01',certificate_no:'[ข้อมูลทดสอบ] EVIDENCE',acceptance_criteria:'[ข้อมูลทดสอบ] ผ่านตามข้อกำหนด'});
     expect(recorded.status,JSON.stringify(recorded.body)).toBe(200);
-    const closed=await call('POST',`/api/vcc/work-orders/${workOrderId}/approve`,'approver',{});
-    expect(closed.status,JSON.stringify(closed.body)).toBe(200);
+    expect(recorded.body.workOrder.status).toBe('CLOSED');
     expect((await env.DB.prepare('SELECT status,due_date FROM vcc_work_orders WHERE id=?').bind(workOrderId).first())).toEqual({status:'CLOSED',due_date:originalDueDate});
   });
   it('configuration audit records contain the real actor, reason and before/after', async () => {

@@ -1,3 +1,4 @@
+import { isApiMode } from '../../api/client';
 import { INITIAL_NOTIFICATIONS } from '../fixtures/seedData';
 import { isActionableTask, isAssignedToSomeoneElse } from '../../modules/dcc/utils/taskFilter';
 import { calculateTaskDueDate } from '../../modules/dcc/utils/slaCalculator';
@@ -545,6 +546,7 @@ export const createSystemAndTaskSlice = (set, get) => ({
 
   // Centralized SLA Check & Auto-Transition Engine
   checkSLA: () => {
+    if (isApiMode) return;
     let newlyCompletedDars = [];
     set((state) => {
       const today = state.simulatedSystemDate ? new Date(state.simulatedSystemDate) : new Date();

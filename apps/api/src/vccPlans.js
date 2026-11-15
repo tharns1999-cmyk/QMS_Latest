@@ -2790,20 +2790,26 @@ export const registerVccPlanRoutes = (app, { requireAuth, audit }) => {
             updated_by = ?
         WHERE id = ? AND status IN ('PENDING_REVIEW', 'PENDING_APPROVAL')
       `).bind(user.id, reason, user.id, id),
-      audit(db, user.id, 'VCC_PLAN_REJECTED', {
-        plan_id: id,
-        plan_year: plan.plan_year,
-        department: plan.department,
-        revision: plan.revision,
-        reason,
-        stage: plan.status,
-        task_reference: plan.status === 'PENDING_REVIEW' ? `api-vcc-plan-${id}-review` : `api-vcc-plan-${id}-approve`,
-        next_task_reference: `api-vcc-plan-${id}-revise`,
-        before: { status: plan.status },
-        after: { status: 'REJECTED' }
-      })
+      db.prepare(
+        'INSERT INTO audit_log (actor_id, action, details) SELECT ?, ?, ? WHERE changes() > 0'
+      ).bind(
+        user.id,
+        'VCC_PLAN_REJECTED',
+        JSON.stringify({
+          plan_id: id,
+          plan_year: plan.plan_year,
+          department: plan.department,
+          revision: plan.revision,
+          reason,
+          stage: plan.status,
+          task_reference: plan.status === 'PENDING_REVIEW' ? `api-vcc-plan-${id}-review` : `api-vcc-plan-${id}-approve`,
+          next_task_reference: `api-vcc-plan-${id}-revise`,
+          before: { status: plan.status },
+          after: { status: 'REJECTED' }
+        })
+      )
     ]);
-    if (batchRes?.[1]?.meta?.changes === 0) {
+    if (batchRes?.[0]?.meta?.changes === 0) {
       return c.json({ error: 'แผนนี้ถูกดำเนินการไปแล้ว กรุณารีเฟรชหน้าจอ' }, 409);
     }
 

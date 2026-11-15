@@ -631,7 +631,19 @@ const WorkOrderSection = ({ activeDepartments = [] }) => {
         await uploadVccWorkOrderCertificate(amendWo.id, amendForm.certificate_file, { amendment: true });
       }
       const { certificate_file: _cf, ...payload } = amendForm;
-      const updated = await amendVccWorkOrder(amendWo.id, { ...payload, direct: true });
+      const userLevel = Number(currentUser?.approval_level ?? currentUser?.approvalLevel ?? currentUser?.level ?? 0);
+      const isPerformer = Boolean(
+        currentUser &&
+        amendWo.performed_by &&
+        (currentUser.id === amendWo.performed_by || currentUser.username === amendWo.performed_by)
+      );
+      const nextResultStatus = String(amendForm.result_status || amendWo.result_status || '').toUpperCase();
+      const involvesFail = amendWo.result_status === 'FAIL' || nextResultStatus === 'FAIL';
+      const requiredDirectLevel = involvesFail
+        ? Math.max(5, Number(thresholds?.required_approver_level ?? 5))
+        : Math.max(4, Number(thresholds?.required_reviewer_level ?? 4));
+      const useDirect = !isPerformer && userLevel >= requiredDirectLevel;
+      const updated = await amendVccWorkOrder(amendWo.id, { ...payload, direct: useDirect });
       toast.success(
         updated?.request
           ? 'ส่งคำขอแก้ไขผลแล้ว รอผู้อนุมัติที่ไม่ใช่ผู้ขอตรวจสอบและอนุมัติ'

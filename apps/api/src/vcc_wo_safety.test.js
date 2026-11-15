@@ -123,7 +123,7 @@ describe('VCC work-order safety (atomic transitions, INCONCLUSIVE, cancellation,
     expect(await auditCount('VCC_WO_REJECTED', raceId)).toBe(reject.status === 200 ? 1 : 0);
   });
 
-  it('B1: a result closes the work order, one other person verifies it once, and a later verifier is refused', async () => {
+  it('D-01 / D-09: PASS submit-result closes the work order immediately; /approve and /reject on CLOSED are refused (409) with 0 audit rows', async () => {
     const { woId } = await newWorkOrder('VERIFY-ONCE');
     expect((await call('POST', `/api/vcc/work-orders/${woId}/submit-result`, 'SF-L2', result('PASS'))).status).toBe(200);
     const closed = (await call('GET', `/api/vcc/work-orders/${woId}`, 'SF-REV4')).body.workOrder;
@@ -131,27 +131,26 @@ describe('VCC work-order safety (atomic transitions, INCONCLUSIVE, cancellation,
     expect(closed.reviewed_by).toBeNull();
 
     const first = await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'SF-REV4', { comment: 'ตรวจรับ' });
-    expect(first.status).toBe(200);
-    expect(first.body.workOrder.reviewed_by).toBe('SF-REV4');
+    expect(first.status).toBe(409);
 
-    const late = await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'SF-REV4B', { comment: 'ตรวจรับซ้ำ' });
-    expect(late.status).toBe(409);
+    const lateReject = await call('POST', `/api/vcc/work-orders/${woId}/reject`, 'SF-REV4B', { reason: 'ตีกลับงานที่ปิดแล้ว' });
+    expect(lateReject.status).toBe(409);
     const after = (await call('GET', `/api/vcc/work-orders/${woId}`, 'SF-REV4')).body.workOrder;
-    expect(after.reviewed_by).toBe('SF-REV4');
-    expect(await auditCount('VCC_WO_APPROVED', woId)).toBe(1);
+    expect(after.reviewed_by).toBeNull();
+    expect(await auditCount('VCC_WO_APPROVED', woId)).toBe(0);
+    expect(await auditCount('VCC_WO_REJECTED', woId)).toBe(0);
   });
 
-  it('B1: two people verifying a closed work order at the same moment leave one verifier and one audit row', async () => {
+  it('D-01 / D-09: two people calling /approve on a closed PASS work order at the same moment are both refused (409) with 0 audit rows', async () => {
     const { woId } = await newWorkOrder('VERIFY-RACE');
     expect((await call('POST', `/api/vcc/work-orders/${woId}/submit-result`, 'SF-L2', result('PASS'))).status).toBe(200);
     const [a, b] = await Promise.all([
       call('POST', `/api/vcc/work-orders/${woId}/approve`, 'SF-REV4', { comment: 'ตรวจรับ' }),
       call('POST', `/api/vcc/work-orders/${woId}/approve`, 'SF-REV4B', { comment: 'ตรวจรับเช่นกัน' })
     ]);
-    expect([a.status, b.status].sort()).toEqual([200, 409]);
-    const winner = a.status === 200 ? 'SF-REV4' : 'SF-REV4B';
-    expect((await call('GET', `/api/vcc/work-orders/${woId}`, 'SF-REV4')).body.workOrder.reviewed_by).toBe(winner);
-    expect(await auditCount('VCC_WO_APPROVED', woId)).toBe(1);
+    expect([a.status, b.status]).toEqual([409, 409]);
+    expect((await call('GET', `/api/vcc/work-orders/${woId}`, 'SF-REV4')).body.workOrder.reviewed_by).toBeNull();
+    expect(await auditCount('VCC_WO_APPROVED', woId)).toBe(0);
   });
 
   it('B1: approving a work order that is already closed is refused and changes nothing, whoever asks', async () => {
@@ -205,10 +204,11 @@ describe('VCC work-order safety (atomic transitions, INCONCLUSIVE, cancellation,
 
     const retest = await call('POST', `/api/vcc/work-orders/${woId}/submit-result`, 'SF-PERF5', result('PASS', `CERT-RETEST-${RUN}`));
     expect(retest.status).toBe(200);
+    expect(retest.body.workOrder.status).toBe('CLOSED');
     expect(retest.body.workOrder.nc_status).toBe('OPEN');
     expect(await assetStatus(assetId)).toBe('ON_HOLD');
-    expect((await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'SF-REV4', { comment: 'ตรวจซ้ำผ่าน' })).status).toBe(200);
-    // Approving the PASS retest does not release the hold by itself
+    expect((await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'SF-REV4', { comment: 'ตรวจซ้ำผ่าน' })).status).toBe(409);
+    // Closing via PASS retest does not release the hold by itself
     expect(await assetStatus(assetId)).toBe('ON_HOLD');
 
     // D3: the performer (even at L5) cannot release; another L5 can, with reason and impact assessment
@@ -300,8 +300,7 @@ describe('VCC work-order safety (atomic transitions, INCONCLUSIVE, cancellation,
 
   it('B1: concurrent amendment requests leave one pending request; concurrent decisions leave one outcome', async () => {
     const { woId } = await newWorkOrder('AMEND');
-    await call('POST', `/api/vcc/work-orders/${woId}/submit-result`, 'SF-L2', result('PASS'));
-    await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'SF-REV4', { comment: 'ตรวจรับ' });
+    expect((await call('POST', `/api/vcc/work-orders/${woId}/submit-result`, 'SF-L2', result('PASS'))).status).toBe(200);
 
     const req = { amendment_reason: 'แก้เลขใบรับรองพิมพ์ผิด', certificate_no: `CERT-FIX-${RUN}` };
     const [a, b] = await Promise.all([

@@ -1246,6 +1246,9 @@ export const amendVccWorkOrder = async (id, payload) => {
   if (existing.status !== 'CLOSED') {
     throw new Error('การแก้ไข (Amendment) ทำได้เฉพาะใบสั่งงานที่ปิดงาน (CLOSED) สำเร็จแล้วเท่านั้น');
   }
+  if (user.id === existing.performed_by) {
+    throw new Error('ผู้บันทึกผลการสอบเทียบไม่สามารถแก้ไขผลของตนเองโดยตรงได้');
+  }
   const now = new Date().toISOString();
   const updated = {
     ...existing,

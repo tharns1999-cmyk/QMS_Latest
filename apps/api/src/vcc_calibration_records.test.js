@@ -426,21 +426,22 @@ describe('VCC Phase 3.2: Calibration Execution, Digital Certificates & Controlle
     });
     expect(amendBeforeClose.status).toBe(409);
 
-    // 3. Submit result -> closes work order directly
-    await call('POST', `/api/vcc/work-orders/${woId}/submit-result`, 'M1-PERF', {
+    // 3. Submit PASS result -> closes work order immediately (VCC-F01)
+    const submitPassRes = await call('POST', `/api/vcc/work-orders/${woId}/submit-result`, 'M1-PERF', {
       performed_at: '2026-01-12',
       result_status: 'PASS',
       certificate_no: 'CERT-AMEND-INITIAL',
       acceptance_criteria: '± 0.5 °C',
       result_remarks: 'ค่าแรกเริ่มผ่านเกณฑ์'
     });
+    expect(submitPassRes.status).toBe(200);
+    expect(submitPassRes.body.workOrder.status).toBe('CLOSED');
 
-    // 4. Reviewer approves -> work order becomes CLOSED
+    // 4. Calling /approve again on already-CLOSED PASS work order is refused (409)
     const approveRes = await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'M1-REV4', {
       comment: 'ตรวจรับและปิดงานเรียบร้อย'
     });
-    expect(approveRes.status).toBe(200);
-    expect(approveRes.body.workOrder.status).toBe('CLOSED');
+    expect(approveRes.status).toBe(409);
 
     // 5. Direct file upload is now blocked on CLOSED work order
     const uploadOnClosed = await uploadCert(woId, 'M1-PERF', SAMPLE_PDF);
@@ -618,19 +619,84 @@ describe('VCC Phase 3.2: Calibration Execution, Digital Certificates & Controlle
     expect(Array.isArray(detailRes.body.amendmentRequests)).toBe(true);
     expect(detailRes.body.amendmentRequests.length).toBe(2);
 
-    // 16. Direct Amendment workflow (Direct Completion & correction by responsible user)
+    // 16. Direct Amendment workflow (D-12: Enforces SoD, Approval Matrix level, snapshot, and ON_HOLD preservation)
     const upAmend = await uploadCert(woId, 'M1-PERF', SAMPLE_PDF, '?amendment=1&filename=cert-amended-direct.pdf');
     expect(upAmend.status).toBe(200);
 
-    const directAmendRes = await call('POST', `/api/vcc/work-orders/${woId}/amend`, 'M1-PERF', {
+    // 16.1 Performer (M1-PERF, L2) cannot self-amend directly -> 403
+    const perfDirectBlocked = await call('POST', `/api/vcc/work-orders/${woId}/amend`, 'M1-PERF', {
+      direct: true,
+      reason: 'ผู้บันทึกผล L2 พยายามแก้ผลเอง',
+      certificate_no: 'CERT-AMEND-SELF'
+    });
+    expect(perfDirectBlocked.status).toBe(403);
+
+    // 16.2 High-level Performer (M1-PERF5, L5 on woL5Id) ALSO cannot self-amend directly -> 403 (SoD)
+    const perf5DirectBlocked = await call('POST', `/api/vcc/work-orders/${woL5Id}/amend`, 'M1-PERF5', {
+      direct: true,
+      reason: 'ผู้บันทึกผล L5 พยายามแก้ผลของตนเองโดยตรง',
+      certificate_no: 'CERT-AMEND-L5-SELF'
+    });
+    expect(perf5DirectBlocked.status).toBe(403);
+    expect(perf5DirectBlocked.body.error).toContain('การคัดแยกหน้าที่');
+
+    // 16.3 Authorized non-performer L4 (M1-REV4) can direct-amend PASS -> PASS, recording seq 3 snapshot
+    const directAmendRes = await call('POST', `/api/vcc/work-orders/${woId}/amend`, 'M1-REV4', {
       direct: true,
       reason: 'แก้ไขตัวสะกดและปรับปรุงไฟล์ใบรับรองดิจิทัลฉบับทางการ',
       certificate_no: 'CERT-AMEND-FINAL',
       actual_result: 'ผ่านเกณฑ์ 100.0 °C'
     });
     expect(directAmendRes.status).toBe(200);
+    expect(directAmendRes.body.amendment_seq).toBe(3);
     expect(directAmendRes.body.workOrder.certificate_no).toBe('CERT-AMEND-FINAL');
     expect(directAmendRes.body.workOrder.actual_result).toBe('ผ่านเกณฑ์ 100.0 °C');
+
+    const directSnapRow = await env.DB.prepare(
+      'SELECT amendment_seq, snapshot_data, amended_by FROM vcc_work_order_amendments WHERE work_order_id = ? AND amendment_seq = 3'
+    ).bind(woId).first();
+    expect(directSnapRow).toBeTruthy();
+    expect(directSnapRow.amended_by).toBe('M1-REV4');
+    expect(JSON.parse(directSnapRow.snapshot_data).certificate_no).toBe('CERT-AMEND-REV-02');
+
+    // 16.4 Direct amendment involving FAIL requires L5+ and preserves ON_HOLD / OPEN NC on FAIL -> PASS
+    const woDirectFailId = 'WO-M1-DIRECT-FAIL';
+    await env.DB.prepare(`
+      INSERT INTO vcc_work_orders (
+        id, wo_code, asset_id, provider_name, planned_month, baseline_planned_date,
+        scheduled_date, due_date, original_due_date, required_due_date, status, result_status,
+        performed_by, performed_at, certificate_no, acceptance_criteria, created_by, updated_by
+      ) VALUES (?, 'WO-2026-01-DIRFAIL', ?, 'ทวนสอบภายใน', 1, '2026-01-15', '2026-01-15', '2026-01-15', '2026-01-15', '2026-01-15', 'OPEN', 'PENDING', NULL, NULL, NULL, NULL, 'M1-PERF', 'M1-PERF')
+    `).bind(woDirectFailId, assetId).run();
+    const submitDirFail = await call('POST', `/api/vcc/work-orders/${woDirectFailId}/submit-result`, 'M1-PERF', {
+      performed_at: '2026-01-12',
+      result_status: 'FAIL',
+      certificate_no: 'CERT-DIRFAIL-01',
+      acceptance_criteria: '± 0.5 °C',
+      result_remarks: 'เกินเกณฑ์'
+    });
+    expect(submitDirFail.status).toBe(200);
+    expect(submitDirFail.body.workOrder.status).toBe('CLOSED');
+    expect((await env.DB.prepare('SELECT status FROM vcc_assets WHERE id = ?').bind(assetId).first()).status).toBe('ON_HOLD');
+
+    const l4DirectFailBlocked = await call('POST', `/api/vcc/work-orders/${woDirectFailId}/amend`, 'M1-REV4', {
+      direct: true,
+      result_status: 'PASS',
+      reason: 'หัวหน้า L4 พยายามแก้ผล FAIL เป็น PASS โดยตรง'
+    });
+    expect(l4DirectFailBlocked.status).toBe(403);
+    expect(l4DirectFailBlocked.body.error).toContain('L5');
+
+    const l5DirectFailToPass = await call('POST', `/api/vcc/work-orders/${woDirectFailId}/amend`, 'M1-APP5', {
+      direct: true,
+      result_status: 'PASS',
+      certificate_no: 'CERT-DIRFAIL-PASS',
+      reason: 'L5 แก้ไขผลเป็น PASS ตามใบรับรองใหม่จากแล็บ'
+    });
+    expect(l5DirectFailToPass.status).toBe(200);
+    expect(l5DirectFailToPass.body.workOrder.result_status).toBe('PASS');
+    expect(l5DirectFailToPass.body.workOrder.nc_status).toBe('OPEN');
+    expect((await env.DB.prepare('SELECT status FROM vcc_assets WHERE id = ?').bind(assetId).first()).status).toBe('ON_HOLD');
 
     const auditDirectRes = await env.DB.prepare(
       "SELECT action, details FROM audit_log WHERE action = 'VCC_WO_RESULT_AMENDED' AND details LIKE ?"

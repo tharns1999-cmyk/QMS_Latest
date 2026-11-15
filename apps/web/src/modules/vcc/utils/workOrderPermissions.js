@@ -11,6 +11,7 @@ const inDepartment = (user, workOrder) => {
 // The server stays the authority: it still refuses anything this lets through.
 export const canReviewWorkOrder = (user, workOrder, thresholds = {}) => {
   if (!user || user.vccReadOnly || !workOrder) return false;
+  if (workOrder.status !== 'PENDING_REVIEW') return false;
   if (user.id === workOrder.performed_by) return false;
   if (levelOf(user) < Number(thresholds.required_reviewer_level ?? 4)) return false;
   return inDepartment(user, workOrder);

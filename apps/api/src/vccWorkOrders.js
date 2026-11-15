@@ -1988,50 +1988,11 @@ export const registerVccWorkOrderRoutes = (app, { requireAuth, audit }) => {
 
     const existing = await fetchWorkOrder(db, id);
     if (!existing) return c.json({ error: 'ไม่พบใบสั่งงานทวนสอบ/สอบเทียบ' }, 404);
-    if (!isUserAuthorizedForPlanDept(user, existing.department)) {
-      return c.json({ error: 'ไม่มีสิทธิ์ตรวจรับและอนุมัติใบสั่งงานของแผนกนี้' }, 403);
-    }
-    if (user.id === existing.performed_by) {
-      return c.json({ error: 'ผู้บันทึกผลไม่สามารถตรวจรับและอนุมัติปิดใบสั่งงานของตนเองได้' }, 403);
-    }
-    if (existing.status === 'CLOSED') {
-      // Recording a result closes the work order with nobody having verified it yet; this is the verification by a
-      // second person. It happens once: a later verifier must not add a second approval row or replace the first
-      // verifier's name, so it is refused, and the update itself only applies while no one has verified.
-      if (existing.reviewed_by) return c.json(STATE_CHANGED, 409);
-      const conflict = await runTransition(c, db, [
-        db.prepare(`
-          UPDATE vcc_work_orders
-          SET reviewed_by = ?,
-              reviewed_at = ${NOW},
-              review_comment = COALESCE(?, review_comment),
-              updated_at = ${NOW},
-              updated_by = ?
-          WHERE id = ? AND status = 'CLOSED' AND reviewed_by IS NULL
-        `).bind(user.id, comment || null, user.id, id),
-        assertRowUpdated(db),
-        audit(db, user.id, 'VCC_WO_APPROVED', {
-          wo_id: id,
-          wo_code: existing.wo_code,
-          asset_id: existing.asset_id,
-          asset_code: existing.asset_code,
-          result_status: existing.result_status,
-          nc_status: existing.nc_status,
-          comment: comment || 'ตรวจรับและปิดงาน',
-          before: { status: 'CLOSED' },
-          after: { status: 'CLOSED' }
-        }),
-        woEventNotice(db, existing, {
-          type: 'EVT_WO_VERIFIED', severity: 'SUCCESS', targetUserId: existing.performed_by,
-          title: `[ตรวจรับผ่าน] ใบสั่งงาน ${existing.wo_code} ปิดงานแล้ว`,
-          message: `ผลทวนสอบ/สอบเทียบของเครื่องมือ ${existing.asset_code} (${existing.asset_name}) ได้รับการตรวจรับโดย ${user.name}`
-        })
-      ]);
-      if (conflict) return conflict;
-      return c.json({ workOrder: await fetchWorkOrder(db, id) });
-    }
     if (existing.status !== 'PENDING_REVIEW') {
       return c.json({ error: 'อนุมัติปิดงานได้เฉพาะใบสั่งงานที่อยู่ในสถานะรอตรวจรับผล (PENDING_REVIEW) เท่านั้น' }, 409);
+    }
+    if (!isUserAuthorizedForPlanDept(user, existing.department)) {
+      return c.json({ error: 'ไม่มีสิทธิ์ตรวจรับและอนุมัติใบสั่งงานของแผนกนี้' }, 403);
     }
     if (existing.result_status === 'INCONCLUSIVE') {
       return c.json({ error: 'ผลรอตรวจซ้ำ (INCONCLUSIVE) ปิดงานไม่ได้ กรุณาส่งกลับเพื่อตรวจซ้ำและบันทึกผลใหม่' }, 409);
@@ -3111,11 +3072,38 @@ export const registerVccWorkOrderRoutes = (app, { requireAuth, audit }) => {
       if (!isUserAuthorizedForPlanDept(user, existing.department)) {
         return c.json({ error: 'ไม่มีสิทธิ์แก้ไขผลของแผนกนี้' }, 403);
       }
+      if (user.id === existing.performed_by || user.username === existing.performed_by) {
+        return c.json(
+          { error: 'การคัดแยกหน้าที่ (Segregation of Duties): ผู้บันทึกผลการสอบเทียบไม่สามารถแก้ไขผล (Amendment) ของตนเองโดยตรงได้ (ต้องให้ผู้อนุมัติอื่นเป็นผู้ดำเนินการ)' },
+          403
+        );
+      }
+      const settings = await readWorkOrderSettings(db);
+      const thresholds = await getThresholds(db, settings.approval_doc_type);
+      const userLevel = Number(user.approval_level ?? 0);
+      const requiredLevel = Math.max(4, thresholds.required_reviewer_level || 4);
+      if (userLevel < requiredLevel) {
+        return c.json({ error: `ผู้มีอำนาจแก้ไขผลใบสั่งงานที่ปิดแล้วโดยตรงต้องมีระดับอนุมัติ L${requiredLevel} ขึ้นไป` }, 403);
+      }
+
       const reason = String(rawBody.amendment_reason || rawBody.reason || '').trim();
       if (!reason) {
         return c.json({ error: 'กรุณาระบุเหตุผลในการแก้ไขผลการสอบเทียบ' }, 400);
       }
       const newResultStatus = rawBody.result_status ? String(rawBody.result_status).trim().toUpperCase() : existing.result_status;
+      if (newResultStatus && !VALID_RESULT_STATUSES.has(newResultStatus)) {
+        return c.json({ error: 'ผลการทวนสอบต้องเป็น PASS, FAIL หรือ INCONCLUSIVE' }, 400);
+      }
+      if (rawBody.result_status && newResultStatus === 'INCONCLUSIVE') {
+        return c.json({ error: AMEND_TO_INCONCLUSIVE_ERROR }, 400);
+      }
+      if ((existing.result_status === 'FAIL' || newResultStatus === 'FAIL') && userLevel < thresholds.required_approver_level) {
+        return c.json(
+          { error: `การแก้ไขผลการสอบเทียบที่เกี่ยวข้องกับสถานะไม่ผ่านเกณฑ์ (FAIL) ต้องได้รับการอนุมัติโดยผู้มีอำนาจระดับ L${thresholds.required_approver_level} ขึ้นไป` },
+          403
+        );
+      }
+
       const certificateNo = rawBody.certificate_no !== undefined ? String(rawBody.certificate_no).trim() : existing.certificate_no;
       const acceptanceCriteria = rawBody.acceptance_criteria !== undefined ? String(rawBody.acceptance_criteria).trim() : existing.acceptance_criteria;
       const actualResult = rawBody.actual_result !== undefined ? (String(rawBody.actual_result || '').trim() || null) : existing.actual_result;
@@ -3130,7 +3118,20 @@ export const registerVccWorkOrderRoutes = (app, { requireAuth, audit }) => {
       const validUntil = rawBody.certificate_valid_until !== undefined ? (String(rawBody.certificate_valid_until || '').trim() || null) : existing.certificate_valid_until;
       const nextNcStatus = newResultStatus === 'FAIL' ? 'OPEN' : existing.nc_status;
 
+      const seqRow = await db
+        .prepare('SELECT COALESCE(MAX(amendment_seq), 0) AS max_seq FROM vcc_work_order_amendments WHERE work_order_id = ?')
+        .bind(id)
+        .first();
+      const nextSeq = (seqRow?.max_seq || 0) + 1;
+      const amendmentId = crypto.randomUUID();
+      const snapshotJson = JSON.stringify(existing);
+
       const batch = [
+        db.prepare(`
+          INSERT INTO vcc_work_order_amendments (
+            id, work_order_id, amendment_seq, snapshot_data, amendment_reason, amended_by, amended_at, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ${NOW}, ${NOW})
+        `).bind(amendmentId, id, nextSeq, snapshotJson, reason, user.id),
         db.prepare(`
           UPDATE vcc_work_orders
           SET result_status = ?,
@@ -3179,6 +3180,7 @@ export const registerVccWorkOrderRoutes = (app, { requireAuth, audit }) => {
           wo_id: id,
           wo_code: existing.wo_code,
           asset_id: existing.asset_id,
+          amendment_seq: nextSeq,
           reason,
           amended_by: user.id,
           before: {
@@ -3195,6 +3197,7 @@ export const registerVccWorkOrderRoutes = (app, { requireAuth, audit }) => {
         audit(db, user.id, 'VCC_WO_AMENDED', {
           wo_id: id,
           wo_code: existing.wo_code,
+          amendment_seq: nextSeq,
           reason,
           amended_by: user.id
         })
@@ -3212,21 +3215,11 @@ export const registerVccWorkOrderRoutes = (app, { requireAuth, audit }) => {
           `).bind(user.id, existing.asset_id),
           ...ncHoldNoticeStatements(db, existing)
         );
-      } else if (newResultStatus === 'PASS' && existing.result_status === 'FAIL') {
-        batch.push(
-          db.prepare(`
-            UPDATE vcc_assets
-            SET status = 'ACTIVE',
-                updated_at = ${NOW},
-                updated_by = ?
-            WHERE id = ?
-          `).bind(user.id, existing.asset_id)
-        );
       }
 
       const conflict = await runTransition(c, db, batch);
       if (conflict) return conflict;
-      return c.json({ workOrder: await fetchWorkOrder(db, id) });
+      return c.json({ workOrder: await fetchWorkOrder(db, id), amendment_seq: nextSeq });
     }
     return handleRequestAmendment(c);
   });

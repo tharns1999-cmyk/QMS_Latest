@@ -579,14 +579,8 @@ describe('VCC Pre-UAT Product Hardening & Refinement Decisions (DEC-01 to DEC-04
         calibration_error_value: '0.01'
       });
       expect(subRes.status).toBe(200);
-
-      // Approve to CLOSE
-      const appRes = await call('POST', `/api/vcc/work-orders/${compositeWoId}/approve`, 'L4', {
-        comment: 'ผ่านเกณฑ์สมบูรณ์ทุกชิ้น'
-      });
-      expect(appRes.status).toBe(200);
-      expect(appRes.body.workOrder.status).toBe('CLOSED');
-      expect(appRes.body.workOrder.child_assets.length).toBe(2);
+      expect(subRes.body.workOrder.status).toBe('CLOSED');
+      expect(subRes.body.workOrder.child_assets.length).toBe(2);
 
       // Check DB: child_assets_snapshot must be stored as text
       const woDb = await env.DB.prepare('SELECT child_assets_snapshot FROM vcc_work_orders WHERE id = ?').bind(compositeWoId).first();

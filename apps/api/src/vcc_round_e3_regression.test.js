@@ -224,24 +224,26 @@ describe('VCC Round E3: Final Business Logic & Workflow Regression Suite', () =>
       const wo1Id = wo1.body.workOrder.id;
       const wo2Id = wo2.body.workOrder.id;
 
-      // 3. Submit FAIL on WO1 and close it -> Asset is ON_HOLD
-      await call('POST', `/api/vcc/work-orders/${wo1Id}/submit-result`, 'QC_L2', {
+      // 3. Submit FAIL on WO1 (immediately closes with OPEN NC) -> Asset is ON_HOLD
+      const wo1Fail = await call('POST', `/api/vcc/work-orders/${wo1Id}/submit-result`, 'QC_L2', {
         performed_at: yesterday,
         result_status: 'FAIL',
         certificate_no: `CERT-FAIL1-${RUN}`,
         acceptance_criteria: 'Error <= 0.05 mm'
       });
-      await call('POST', `/api/vcc/work-orders/${wo1Id}/approve`, 'QC_L4', { comment: 'รับทราบผลไม่ผ่านเกณฑ์ ปิดงาน NC' });
+      expect(wo1Fail.status).toBe(200);
+      expect(wo1Fail.body.workOrder.status).toBe('CLOSED');
       expect(await assetStatus(assetId)).toBe('ON_HOLD');
 
-      // 4. Submit FAIL on WO2 and close it as well
-      await call('POST', `/api/vcc/work-orders/${wo2Id}/submit-result`, 'QC_L4B', {
+      // 4. Submit FAIL on WO2 as well
+      const wo2Fail = await call('POST', `/api/vcc/work-orders/${wo2Id}/submit-result`, 'QC_L4B', {
         performed_at: yesterday,
         result_status: 'FAIL',
         certificate_no: `CERT-FAIL2-${RUN}`,
         acceptance_criteria: 'Error <= 0.05 mm'
       });
-      await call('POST', `/api/vcc/work-orders/${wo2Id}/approve`, 'QC_L4', { comment: 'รับทราบผลไม่ผ่านเกณฑ์ใบที่สอง' });
+      expect(wo2Fail.status).toBe(200);
+      expect(wo2Fail.body.workOrder.status).toBe('CLOSED');
       expect(await assetStatus(assetId)).toBe('ON_HOLD');
 
       // 5. Performer self-release check: QC_L2 performed WO1 -> Cannot release WO1
@@ -357,14 +359,14 @@ describe('VCC Round E3: Final Business Logic & Workflow Regression Suite', () =>
         actual_result: 'หน้าจอแสดงผลชัดเจน ไม่พบรอยร้าว ทวนสอบจุดศูนย์ผ่านเกณฑ์'
       });
       expect(qualResult.status).toBe(200);
+      expect(qualResult.body.workOrder.status).toBe('CLOSED');
       expect(qualResult.body.workOrder.verification_type).toBe('QUALITATIVE');
       expect(qualResult.body.workOrder.uncertainty_value).toContain('N/A');
       expect(qualResult.body.workOrder.calibration_error_value).toContain('N/A');
 
-      // 4. Approve and close ad-hoc work order
+      // 4. Already CLOSED on PASS submit-result -> calling /approve is refused (409)
       const closeRes = await call('POST', `/api/vcc/work-orders/${woId}/approve`, 'QC_L4', { comment: 'ตรวจรับงานทวนสอบฉบับพิเศษ' });
-      expect(closeRes.status).toBe(200);
-      expect(closeRes.body.workOrder.status).toBe('CLOSED');
+      expect(closeRes.status).toBe(409);
 
       // 5. Invariant: Plan items count remains identical (0 phantom items created)
       const countAfter = (await env.DB.prepare('SELECT COUNT(*) AS n FROM vcc_annual_plan_items WHERE asset_id = ?').bind(assetId).first('n')) || 0;

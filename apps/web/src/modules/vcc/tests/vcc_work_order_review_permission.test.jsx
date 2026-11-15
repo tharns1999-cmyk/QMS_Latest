@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as api from '../api/vccWorkOrderApi';
 import useStore from '../../../store/useStore';
@@ -36,6 +36,10 @@ describe('canReviewWorkOrder mirrors the server rule for closing / sending back 
   it('refuses a missing user or work order', () => {
     expect(canReviewWorkOrder(null, wo, thresholds)).toBe(false);
     expect(canReviewWorkOrder(user(), null, thresholds)).toBe(false);
+  });
+  it('refuses CLOSED work orders (status must be PENDING_REVIEW)', () => {
+    expect(canReviewWorkOrder(user(), { ...wo, status: 'CLOSED', result_status: 'PASS' }, thresholds)).toBe(false);
+    expect(canReviewWorkOrder(user({ approval_level: 6, isDcc: true }), { ...wo, status: 'CLOSED', result_status: 'PASS' }, thresholds)).toBe(false);
   });
 });
 
@@ -105,8 +109,28 @@ describe('close / send-back buttons are shown only to people who can use them', 
     unmount();
 
     useStore.setState({ currentUser: user() });
-    render(<WorkOrderSideDrawer {...drawerProps} />);
+    const { unmount: unmountDrawer } = render(<WorkOrderSideDrawer {...drawerProps} />);
     expect(await screen.findByRole('button', { name: /ตรวจรับปิดงาน/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /ส่งกลับแก้ไข/ })).toBeInTheDocument();
+    unmountDrawer();
+  });
+
+  it('CLOSED PASS work order renders neither ตรวจรับปิดงาน nor ส่งกลับแก้ไข in table or drawer', async () => {
+    const closedPassWo = { ...wo, status: 'CLOSED', result_status: 'PASS' };
+    vi.spyOn(api, 'fetchVccWorkOrderDetail').mockResolvedValue({ workOrder: closedPassWo, history: [], thresholds });
+    useStore.setState({ currentUser: user() });
+
+    const { unmount: unmountTable } = render(<WorkOrderTable {...tableProps} workOrders={[closedPassWo]} />);
+    expect(screen.queryByRole('button', { name: /ตรวจรับปิดงาน/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /ส่งกลับแก้ไข/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /การจัดการเพิ่มเติมสำหรับ WO-2027-001/ }));
+    expect(screen.queryByRole('button', { name: /ตรวจรับปิดงาน/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /ส่งกลับแก้ไข/ })).not.toBeInTheDocument();
+    unmountTable();
+
+    render(<WorkOrderSideDrawer {...drawerProps} workOrder={closedPassWo} />);
+    await screen.findAllByText('WO-2027-001');
+    expect(screen.queryByRole('button', { name: /ตรวจรับปิดงาน/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /ส่งกลับแก้ไข/ })).not.toBeInTheDocument();
   });
 });

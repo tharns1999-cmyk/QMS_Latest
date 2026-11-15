@@ -249,6 +249,28 @@ describe('VCC Phase 3 — Work Orders, Execution, Review, Close & Hold/NC Contro
     const closedWo = getLocalWos().find((w) => w.id === wo.id);
     expect(closedWo.status).toBe('CLOSED');
 
+    // Performer (dc4) cannot direct-amend their own submitted result (SoD)
+    await expect(
+      amendVccWorkOrder(closedWo.id, {
+        direct: true,
+        amendment_reason: 'ผู้บันทึกผลพยายามแก้ไขเองโดยตรง',
+        certificate_no: 'CERT-SELF-ATTEMPT'
+      })
+    ).rejects.toThrow(/ผู้บันทึกผล/);
+
+    // Switch to another L4+ approver (qc5) -> Direct amend succeeds
+    useStore.setState({
+      currentUser: {
+        id: 'qc5',
+        name: 'QC ผู้ช่วยผู้จัดการ (L5)',
+        role: 'STAFF',
+        department: 'QC',
+        approval_level: 5,
+        approvalLevel: 5,
+        isDcc: true
+      }
+    });
+
     // Direct amend
     const amended = await amendVccWorkOrder(closedWo.id, {
       direct: true,

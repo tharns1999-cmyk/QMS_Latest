@@ -1234,11 +1234,7 @@ describe('VCC Phase 3.1: Plan Revision Foundation & Diff Engine Tests', () => {
       acceptance_criteria: '± 0.01 bar'
     });
     expect(submitResultRes.status).toBe(200);
-
-    const approveWoRes = await call('POST', `/api/vcc/work-orders/${woM3.id}/approve`, 'REV-QC-SUP', {
-      comment: 'ตรวจรับผลสอบเทียบเดือน 3 ปิดงานสมบูรณ์'
-    });
-    expect(approveWoRes.status).toBe(200);
+    expect(submitResultRes.body.workOrder.status).toBe('CLOSED');
 
     // Verify Month 3 is CLOSED
     const closedWoM3 = await env.DB.prepare('SELECT * FROM vcc_work_orders WHERE id = ?').bind(woM3.id).first();
@@ -1546,11 +1542,7 @@ describe('VCC Phase 3.1: Plan Revision Foundation & Diff Engine Tests', () => {
       acceptance_criteria: '±0.5% ความแม่นยำ'
     });
     expect(submitResultRes.status).toBe(200);
-
-    const approveWoRes = await call('POST', `/api/vcc/work-orders/${woMonth6.id}/approve`, 'REV-QC-SUP', {
-      comment: 'ตรวจรับและอนุมัติปิดใบสั่งงาน'
-    });
-    expect(approveWoRes.status).toBe(200);
+    expect(submitResultRes.body.workOrder.status).toBe('CLOSED');
 
     const closedWo = await env.DB.prepare('SELECT status FROM vcc_work_orders WHERE id = ?').bind(woMonth6.id).first();
     expect(closedWo.status).toBe('CLOSED');
@@ -1959,13 +1951,14 @@ describe('VCC Phase 3.1: Plan Revision Foundation & Diff Engine Tests', () => {
     const woAsset2M6 = rev00Wos.find((w) => w.asset_id === asset2Id && w.planned_month === 6);
 
     // Close Asset 1 Month 3 work order
-    await call('POST', `/api/vcc/work-orders/${woAsset1M3.id}/submit-result`, 'REV-QC-STAFF', {
+    const submitA1M3 = await call('POST', `/api/vcc/work-orders/${woAsset1M3.id}/submit-result`, 'REV-QC-STAFF', {
       performed_at: '2026-03-10',
       result_status: 'PASS',
       certificate_no: 'CERT-A1-M3',
       acceptance_criteria: '±0.05'
     });
-    await call('POST', `/api/vcc/work-orders/${woAsset1M3.id}/approve`, 'REV-QC-SUP', { comment: 'อนุมัติปิดใบงาน' });
+    expect(submitA1M3.status).toBe(200);
+    expect(submitA1M3.body.workOrder.status).toBe('CLOSED');
 
     // Create Rev.01 draft
     const rev01Res = await call('POST', `/api/vcc/plans/${rev00Id}/revisions`, 'REV-QC-STAFF', {

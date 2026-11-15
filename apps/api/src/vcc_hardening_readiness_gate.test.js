@@ -229,18 +229,15 @@ describe('VCC Phase 2.5: Final Hardening & Phase 3 Readiness Gate Tests', () => 
     await env.DB.prepare("UPDATE vcc_work_orders SET status = 'OPEN' WHERE id = ?").bind(wo.id).run();
 
     // Execute the work order to CLOSED status with certificate evidence
-    await call('POST', `/api/vcc/work-orders/${wo.id}/submit-result`, 'GATE-QC-STAFF', {
+    const submitWoRes = await call('POST', `/api/vcc/work-orders/${wo.id}/submit-result`, 'GATE-QC-STAFF', {
       performed_at: '2026-06-15',
       result_status: 'PASS',
       certificate_no: 'CERT-2026-PROT-001',
       acceptance_criteria: '± 0.5 °C',
       result_remarks: 'ผ่านเกณฑ์สมบูรณ์'
     });
-    const approveWoRes = await call('POST', `/api/vcc/work-orders/${wo.id}/approve`, 'GATE-QC-SUP', {
-      comment: 'ผลการสอบเทียบผ่านตามเกณฑ์มาตรฐาน'
-    });
-    expect(approveWoRes.status).toBe(200);
-    expect(approveWoRes.body.workOrder.status).toBe('CLOSED');
+    expect(submitWoRes.status).toBe(200);
+    expect(submitWoRes.body.workOrder.status).toBe('CLOSED');
 
     // Trigger Test C: Attempt to delete CLOSED work order with certificate -> MUST FAIL
     await expect(env.DB.prepare('DELETE FROM vcc_work_orders WHERE id = ?').bind(wo.id).run())
