@@ -1026,7 +1026,7 @@ describe('VCC Annual Plan Hub & Spoke Architecture and ISO Print View', () => {
       expect(screen.getAllByText(/วันที่:/).length).toBeGreaterThanOrEqual(3);
     });
 
-    it('เรนเดอร์ผ่าน createPortal ไปยัง document.body ด้วย #vcc-print-portal, มีคลาส no-print, print-scroll-container, a4-landscape-sheet และสไตล์ตัดขอบพิมพ์ 0mm', () => {
+    it('เรนเดอร์ผ่าน createPortal ไปยัง document.body ด้วย #vcc-print-portal, มีคลาส no-print, print-scroll-container, a4-landscape-sheet และสไตล์ตัดขอบพิมพ์ 0mm', async () => {
       const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
       const { unmount } = render(
         <AnnualPlanPrintView
@@ -1074,10 +1074,14 @@ describe('VCC Annual Plan Hub & Spoke Architecture and ISO Print View', () => {
       expect(styleTag.textContent).toContain('#vcc-print-portal .a4-landscape-sheet');
       expect(styleTag.textContent).not.toContain('body * {');
 
-      // 6. คลิกปุ่มพิมพ์เอกสาร เรียก window.print()
+      // 6. คลิกปุ่มพิมพ์เอกสาร สร้าง iframe สำหรับพิมพ์เฉพาะส่วนและเรียก print
       const printBtn = screen.getByRole('button', { name: /พิมพ์เอกสาร \(Print\)/ });
       fireEvent.click(printBtn);
-      expect(printSpy).toHaveBeenCalledTimes(1);
+      const printIframe = document.getElementById('vcc-print-iframe');
+      expect(printIframe).toBeInTheDocument();
+      await waitFor(() => {
+        expect(printSpy).toHaveBeenCalledTimes(1);
+      });
 
       printSpy.mockRestore();
       unmount();

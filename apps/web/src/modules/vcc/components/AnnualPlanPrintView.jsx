@@ -227,10 +227,6 @@ export const AnnualPlanPrintView = ({
 
   const { preparer, reviewer, approver, isApproved } = resolvePlanSignatories(plan, masterUsers);
 
-  const handlePrint = () => {
-    window.print();
-  };
-
   const planYear = plan.plan_year || new Date().getFullYear();
   const buddhistYear = toBuddhistYear(planYear);
   const deptCode = plan.department || 'GEN';
@@ -267,6 +263,169 @@ export const AnnualPlanPrintView = ({
     { key: 'reviewer', title: 'ผู้ทบทวน (Reviewed By)', person: reviewer, showNameFallback: false },
     { key: 'approver', title: 'ผู้อนุมัติ (Approved By)', person: approver, showNameFallback: false }
   ];
+
+  const handlePrint = () => {
+    const printRoot = document.getElementById('vcc-plan-print-root');
+    if (!printRoot || typeof document === 'undefined') {
+      window.print();
+      return;
+    }
+
+    try {
+      // Remove any lingering print iframe from previous invocations
+      const existingIframe = document.getElementById('vcc-print-iframe');
+      if (existingIframe) {
+        existingIframe.remove();
+      }
+
+      // 1. Create an isolated hidden iframe for clean, dedicated printing
+      const iframe = document.createElement('iframe');
+      iframe.id = 'vcc-print-iframe';
+      iframe.setAttribute('data-testid', 'vcc-print-iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.top = '-10000px';
+      iframe.style.left = '-10000px';
+      iframe.style.width = '297mm';
+      iframe.style.height = '210mm';
+      iframe.style.border = 'none';
+      document.body.appendChild(iframe);
+
+      const doc = iframe.contentWindow?.document;
+      if (!doc) {
+        window.print();
+        return;
+      }
+
+      // 2. Clone application stylesheets (Tailwind CSS, custom fonts) into iframe head
+      let stylesHtml = '';
+      document.querySelectorAll('link[rel="stylesheet"], style').forEach((node) => {
+        if (node.id !== 'vcc-print-iframe') {
+          stylesHtml += node.outerHTML;
+        }
+      });
+
+      // 3. Absolute base URL to ensure relative assets like /banner.png and signatures resolve
+      const baseUrl = typeof window !== 'undefined' && window.location?.origin
+        ? `${window.location.origin}/`
+        : '/';
+
+      doc.open();
+      doc.write(`
+        <!DOCTYPE html>
+        <html lang="th">
+          <head>
+            <meta charset="utf-8" />
+            <base href="${baseUrl}" />
+            <title>แผนการทวนสอบและสอบเทียบเครื่องมือวัด ประจำปี ${buddhistYear}</title>
+            <style>
+              @page {
+                size: A4 landscape;
+                margin: 0;
+              }
+              @media print {
+                @page {
+                  size: A4 landscape;
+                  margin: 0;
+                }
+              }
+              html, body {
+                width: 297mm !important;
+                height: auto !important;
+                min-height: 210mm !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+              }
+              .a4-landscape-sheet {
+                width: 297mm !important;
+                height: 210mm !important;
+                max-width: 297mm !important;
+                max-height: 210mm !important;
+                padding: 8mm 10mm !important;
+                margin: 0 !important;
+                box-sizing: border-box !important;
+                box-shadow: none !important;
+                border: none !important;
+                border-radius: 0 !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: space-between !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+                overflow: hidden !important;
+                background: #ffffff !important;
+              }
+              .a4-landscape-sheet:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
+              }
+            </style>
+            ${stylesHtml}
+          </head>
+          <body style="margin: 0; padding: 0; background: #ffffff;">
+            ${printRoot.innerHTML}
+          </body>
+        </html>
+      `);
+      doc.close();
+
+      const printWindow = iframe.contentWindow;
+      const isTestEnv = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
+
+      const triggerPrint = () => {
+        try {
+          if (!isTestEnv && printWindow && typeof printWindow.print === 'function') {
+            printWindow.focus();
+            printWindow.print();
+          } else {
+            window.print();
+          }
+        } catch {
+          window.print();
+        } finally {
+          setTimeout(() => {
+            if (iframe.parentNode) {
+              iframe.parentNode.removeChild(iframe);
+            }
+          }, 2000);
+        }
+      };
+
+      // 4. Wait for fonts and all images to resolve before opening print dialog
+      const waitForAssets = async () => {
+        try {
+          if (doc.fonts && doc.fonts.ready) {
+            await doc.fonts.ready;
+          }
+          const imgs = Array.from(doc.images || []);
+          if (imgs.length > 0) {
+            await Promise.all(
+              imgs.map((img) => {
+                if (img.complete) return Promise.resolve();
+                return new Promise((resolve) => {
+                  img.onload = resolve;
+                  img.onerror = resolve;
+                  setTimeout(resolve, 400);
+                });
+              })
+            );
+          }
+        } catch {
+          // Continue even if an individual asset promise rejects
+        }
+      };
+
+      waitForAssets().then(() => {
+        setTimeout(triggerPrint, 100);
+      });
+    } catch {
+      window.print();
+    }
+  };
 
   const content = (
     <div
