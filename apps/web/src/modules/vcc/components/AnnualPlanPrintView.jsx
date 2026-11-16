@@ -250,71 +250,69 @@ export const AnnualPlanPrintView = ({
 
             {/* Top Block: 1. Header + 2. Table + 3. Legend */}
             <div>
-              {/* 1. Unified Header Box: Banner Left + 4-Row Plan Control Table Right + Title Bar Bottom */}
-              <div className="border border-slate-800 mb-2 bg-white">
-                {/* Upper: 2 Columns (Banner Left, Plan Control Table Right) */}
-                <div className="flex items-stretch border-b border-slate-800">
-                  <div className="w-[72%] p-2 flex items-center min-w-0">
-                    <img
-                      src="/banner.png"
-                      alt="บริษัท เศรษฐชล จำกัด (SETHACHON CO., LTD.)"
-                      className="h-16 w-auto max-w-full object-contain object-left"
-                    />
-                  </div>
+              {/* 1. Balanced 3-Column Header: Logo Left (35%) | Title Center (40%) | Control Box Right (25%) */}
+              <div className="w-full border border-slate-800 mb-2 bg-white grid grid-cols-[35%_40%_25%]">
+                {/* Column 1: Logo & Company (35%) */}
+                <div className="p-2 flex items-center justify-center min-w-0">
+                  <img
+                    src="/banner.png"
+                    alt="บริษัท เศรษฐชล จำกัด (SETHACHON CO., LTD.)"
+                    className="max-h-14 w-auto max-w-full object-contain"
+                  />
+                </div>
 
-                  <div className="w-[28%] border-l border-slate-800 flex flex-col justify-stretch">
-                    <table className="w-full h-full border-collapse text-[10px] leading-tight">
-                      <tbody>
-                        <tr className="border-b border-slate-800 h-1/4">
-                          <th className="py-1 px-2 text-left font-bold bg-slate-100 border-r border-slate-800 whitespace-nowrap w-[48%]">
-                            เลขที่แผน (Plan No.)
-                          </th>
-                          <td className="py-1 px-2 font-mono font-bold text-slate-900 whitespace-nowrap">
-                            {planNo}
-                          </td>
-                        </tr>
-                        <tr className="border-b border-slate-800 h-1/4">
-                          <th className="py-1 px-2 text-left font-bold bg-slate-100 border-r border-slate-800 whitespace-nowrap">
-                            แก้ไขครั้งที่ (Rev.)
-                          </th>
-                          <td className="py-1 px-2 font-mono font-semibold text-slate-900 whitespace-nowrap">
-                            {revDisplay}
-                          </td>
-                        </tr>
-                        <tr className="border-b border-slate-800 h-1/4">
-                          <th className="py-1 px-2 text-left font-bold bg-slate-100 border-r border-slate-800 whitespace-nowrap">
-                            วันที่บังคับใช้
-                          </th>
-                          <td className="py-1 px-2 font-mono text-slate-900 whitespace-nowrap">
-                            {effectiveDateDisplay}
-                          </td>
-                        </tr>
-                        <tr className="h-1/4">
-                          <th className="py-1 px-2 text-left font-bold bg-slate-100 border-r border-slate-800 whitespace-nowrap">
-                            แผ่นที่ (Page)
-                          </th>
-                          <td className="py-1 px-2 font-mono font-bold text-slate-900 whitespace-nowrap">
-                            {pageIndex + 1} / {totalPages}
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
+                {/* Column 2: Plan Title & Department (40%) */}
+                <div className="border-x border-slate-800 px-3 py-2 flex flex-col items-center justify-center text-center min-w-0">
+                  <div className="text-[13px] font-bold text-slate-900 leading-snug">
+                    แผนการทวนสอบและสอบเทียบเครื่องมือวัด
+                  </div>
+                  <div className="text-[13px] font-bold text-slate-900 leading-snug">
+                    ประจำปี {planYear} (พ.ศ. {buddhistYear})
+                  </div>
+                  <div className="text-[11px] font-semibold text-slate-700 mt-1">
+                    หน่วยงาน / แผนก: {deptDisplayName}
                   </div>
                 </div>
 
-                {/* Lower: Title Bar (Centered) */}
-                <div className="bg-slate-50/60 py-1.5 px-3 text-center">
-                  <div className="text-sm font-bold text-slate-900">
-                    แผนการทวนสอบและสอบเทียบเครื่องมือวัด ประจำปี {planYear} (พ.ศ. {buddhistYear})
+                {/* Column 3: Document Control Table 4 Rows (25%) */}
+                <div className="grid grid-rows-4 divide-y divide-slate-800 text-[10px] leading-tight min-w-0">
+                  <div className="grid grid-cols-[54%_46%] divide-x divide-slate-800 items-center h-full">
+                    <div className="py-1 px-2 font-bold bg-slate-100 whitespace-nowrap">
+                      เลขที่แผน (Plan No.)
+                    </div>
+                    <div className="py-1 px-2 font-mono font-bold text-slate-900 whitespace-nowrap truncate">
+                      {planNo}
+                    </div>
                   </div>
-                  <div className="text-xs font-semibold text-slate-700 mt-0.5">
-                    หน่วยงาน / แผนก: {deptDisplayName}
+                  <div className="grid grid-cols-[54%_46%] divide-x divide-slate-800 items-center h-full">
+                    <div className="py-1 px-2 font-bold bg-slate-100 whitespace-nowrap">
+                      แก้ไขครั้งที่ (Rev.)
+                    </div>
+                    <div className="py-1 px-2 font-mono font-semibold text-slate-900 whitespace-nowrap truncate">
+                      {revDisplay}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-[54%_46%] divide-x divide-slate-800 items-center h-full">
+                    <div className="py-1 px-2 font-bold bg-slate-100 whitespace-nowrap">
+                      วันที่บังคับใช้
+                    </div>
+                    <div className="py-1 px-2 font-mono text-slate-900 whitespace-nowrap truncate">
+                      {effectiveDateDisplay}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-[54%_46%] divide-x divide-slate-800 items-center h-full">
+                    <div className="py-1 px-2 font-bold bg-slate-100 whitespace-nowrap">
+                      แผ่นที่ (Page)
+                    </div>
+                    <div className="py-1 px-2 font-mono font-bold text-slate-900 whitespace-nowrap truncate">
+                      {pageIndex + 1} / {totalPages}
+                    </div>
                   </div>
                 </div>
               </div>
 
               {/* 2. Matrix Table (table-fixed 100%, Plan & Act. Dual Row per Item) */}
-              <div className="table-container border border-slate-800 mb-1 overflow-visible print:overflow-visible">
+              <div className="table-container w-full border border-slate-800 mb-1 overflow-visible print:overflow-visible">
                 <table className="table-fixed w-full text-left border-collapse text-[10px]">
                   <colgroup>
                     <col style={{ width: '3%' }} />
@@ -610,8 +608,8 @@ export const AnnualPlanPrintView = ({
             </div>
 
             {/* Bottom Block: 4. Signatory Approval Block (3 Columns pushed to bottom of each A4 sheet) */}
-            <div className="mt-4 shrink-0">
-              <div className="min-h-[105px] border border-slate-800 grid grid-cols-3 divide-x divide-slate-800 text-xs break-inside-avoid page-break-inside-avoid bg-white">
+            <div className="mt-4 shrink-0 w-full">
+              <div className="w-full min-h-[105px] border border-slate-800 grid grid-cols-3 divide-x divide-slate-800 text-xs break-inside-avoid page-break-inside-avoid bg-white">
                 {signatoryBoxes.map(({ key, title, person, showNameFallback }) => (
                   <div key={key} className="flex flex-col justify-between">
                     {/* 1. แถบหัวข้อ (Header Bar) */}

@@ -286,7 +286,7 @@ describe('VCC Annual Plan Hub & Spoke Architecture and ISO Print View', () => {
       const bannerImg = screen.getByAltText('บริษัท เศรษฐชล จำกัด (SETHACHON CO., LTD.)');
       expect(bannerImg).toBeInTheDocument();
       expect(bannerImg).toHaveAttribute('src', '/banner.png');
-      expect(bannerImg).toHaveClass('h-16');
+      expect(bannerImg).toHaveClass('max-h-14');
 
       // กล่องข้อมูลควบคุมแผน 4 แถวมุมขวาบน
       expect(screen.getByText('เลขที่แผน (Plan No.)')).toBeInTheDocument();
@@ -298,8 +298,9 @@ describe('VCC Annual Plan Hub & Spoke Architecture and ISO Print View', () => {
       expect(screen.getByText('แผ่นที่ (Page)')).toBeInTheDocument();
       expect(screen.getByText('1 / 1')).toBeInTheDocument();
 
-      // ชื่อเรื่องเอกสาร (แถบชื่อเรื่องกึ่งกลาง 2 บรรทัดชัดเจน)
-      expect(screen.getByText('แผนการทวนสอบและสอบเทียบเครื่องมือวัด ประจำปี 2026 (พ.ศ. 2569)')).toBeInTheDocument();
+      // ชื่อเรื่องเอกสาร (แถบชื่อเรื่องคอลัมน์กลาง)
+      expect(screen.getByText('แผนการทวนสอบและสอบเทียบเครื่องมือวัด')).toBeInTheDocument();
+      expect(screen.getByText('ประจำปี 2026 (พ.ศ. 2569)')).toBeInTheDocument();
       expect(screen.queryByText('Annual Equipment Verification & Calibration Plan')).not.toBeInTheDocument();
       expect(screen.getByText('หน่วยงาน / แผนก: ฝ่ายควบคุมคุณภาพ')).toBeInTheDocument();
 
@@ -1097,32 +1098,32 @@ describe('VCC Annual Plan Hub & Spoke Architecture and ISO Print View', () => {
       const portalEl = document.getElementById('vcc-print-portal');
       expect(portalEl).toBeInTheDocument();
 
-      // 1. Unified ISO Header Box
-      // มีกรอบเส้นสีเทาเข้ม border-slate-800
-      const headerBox = portalEl.querySelector('.border-slate-800');
+      // 1. Unified ISO Header Box (3 Columns: 35% Banner | 40% Title | 25% Plan Control Box)
+      const headerBox = portalEl.querySelector('.grid-cols-\\[35\\%_40\\%_25\\%\\]');
       expect(headerBox).toBeInTheDocument();
+      expect(headerBox).toHaveClass('border-slate-800');
 
-      // ส่วนบน 2 คอลัมน์ (ซ้าย w-[72%], ขวา w-[28%])
-      const bannerContainer = headerBox.querySelector('.w-\\[72\\%\\]');
-      expect(bannerContainer).toBeInTheDocument();
-      const bannerImg = bannerContainer.querySelector('img');
-      expect(bannerImg).toHaveClass('h-16');
+      // คอลัมน์ซ้าย (35% — แบนเนอร์)
+      const bannerImg = headerBox.querySelector('img');
+      expect(bannerImg).toHaveClass('max-h-14');
       expect(bannerImg).toHaveClass('object-contain');
-      expect(bannerImg).toHaveClass('object-left');
 
-      const planTableContainer = headerBox.querySelector('.w-\\[28\\%\\]');
-      expect(planTableContainer).toBeInTheDocument();
-      expect(planTableContainer).toHaveClass('border-l');
-      expect(planTableContainer).toHaveClass('border-slate-800');
+      // คอลัมน์กลาง (40% — ชื่อเรื่องและหน่วยงาน)
+      const titleCol = headerBox.children[1];
+      expect(titleCol).toHaveClass('border-x');
+      expect(titleCol).toHaveClass('border-slate-800');
+      expect(within(titleCol).getByText('แผนการทวนสอบและสอบเทียบเครื่องมือวัด')).toHaveClass('text-[13px] font-bold text-slate-900 leading-snug');
+      expect(within(titleCol).getByText('ประจำปี 2026 (พ.ศ. 2569)')).toHaveClass('text-[13px] font-bold text-slate-900 leading-snug');
+      expect(within(titleCol).getByText('หน่วยงาน / แผนก: ฝ่ายควบคุมคุณภาพ')).toHaveClass('text-[11px] font-semibold text-slate-700 mt-1');
 
-      // ส่วนล่าง แถบชื่อเรื่องกึ่งกลาง bg-slate-50/60
-      const titleBar = headerBox.querySelector('.bg-slate-50\\/60');
-      expect(titleBar).toBeInTheDocument();
-      expect(within(titleBar).getByText('แผนการทวนสอบและสอบเทียบเครื่องมือวัด ประจำปี 2026 (พ.ศ. 2569)')).toHaveClass('text-sm font-bold text-slate-900');
-      expect(within(titleBar).getByText('หน่วยงาน / แผนก: ฝ่ายควบคุมคุณภาพ')).toHaveClass('text-xs font-semibold text-slate-700 mt-0.5');
+      // คอลัมน์ขวา (25% — ข้อมูลควบคุมแผน 4 แถว)
+      const controlCol = headerBox.children[2];
+      expect(controlCol).toHaveClass('grid-rows-4');
+      expect(controlCol).toHaveClass('divide-y');
+      expect(controlCol).toHaveClass('divide-slate-800');
 
-      // เหตุผลการแก้ไขไม่ได้อยู่ใน titleBar แต่ย้ายไปอยู่ที่แถบคำอธิบายสัญลักษณ์
-      expect(within(titleBar).queryByText(/เหตุผลการแก้ไข/)).not.toBeInTheDocument();
+      // เหตุผลการแก้ไขไม่ได้อยู่ใน titleCol แต่ย้ายไปอยู่ที่แถบคำอธิบายสัญลักษณ์
+      expect(within(titleCol).queryByText(/เหตุผลการแก้ไข/)).not.toBeInTheDocument();
       const legendRow = portalEl.querySelector('.a4-landscape-sheet .flex.items-center.justify-between');
       expect(legendRow).toBeInTheDocument();
       expect(within(legendRow).getByText(/สัญลักษณ์: P \(Plan\)/)).toBeInTheDocument();
