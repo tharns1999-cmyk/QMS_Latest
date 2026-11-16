@@ -1056,13 +1056,15 @@ describe('VCC Annual Plan Hub & Spoke Architecture and ISO Print View', () => {
       const sheet = portalEl.querySelector('.a4-landscape-sheet');
       expect(sheet).toBeInTheDocument();
 
-      // 5. สไตล์ @media print แยกตัวจาก #root และกำหนด margin 0mm ป้องกัน URL และหน้าขาว
-      const styleTag = portalEl.querySelector('style');
+      // 5. สไตล์ @media print แยกตัวจาก #root และฉีดเข้า document.head เพื่อให้ Blink/Chrome รับรู้ @page landscape และ margin 0
+      const styleTag = document.getElementById('vcc-annual-plan-print-style');
       expect(styleTag).toBeInTheDocument();
+      expect(styleTag.parentElement).toBe(document.head);
       expect(styleTag.textContent).toContain('body > *:not(#vcc-print-portal)');
       expect(styleTag.textContent).toContain('@page');
       expect(styleTag.textContent).toContain('size: A4 landscape');
-      expect(styleTag.textContent).toContain('margin: 0mm !important');
+      expect(styleTag.textContent).toContain('margin: 0');
+      expect(styleTag.textContent).not.toContain('margin: 0mm !important');
       expect(styleTag.textContent).not.toContain('@page vcc-plan-landscape');
       expect(styleTag.textContent).toContain('padding: 8mm 10mm !important');
       expect(styleTag.textContent).toContain('width: 297mm !important');
@@ -1080,6 +1082,7 @@ describe('VCC Annual Plan Hub & Spoke Architecture and ISO Print View', () => {
       printSpy.mockRestore();
       unmount();
       expect(document.getElementById('vcc-print-portal')).toBeNull();
+      expect(document.getElementById('vcc-annual-plan-print-style')).toBeNull();
     });
 
     it('ตรวจสอบโครงสร้างเลย์เอาต์ Unified ISO Header Box และ Expanded Signature Box ตามมาตรฐาน ISO อย่างครบถ้วน', () => {

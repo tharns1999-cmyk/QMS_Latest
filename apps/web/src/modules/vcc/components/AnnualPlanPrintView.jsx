@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Printer, Download, X, AlertCircle, ShieldCheck } from 'lucide-react';
 import { resolvePlanSignatories } from '../utils/signatoryHelper';
@@ -118,6 +118,112 @@ export const AnnualPlanPrintView = ({
 }) => {
   const { masterUsers, masterDepartments = [] } = useStore();
   const printRef = useRef(null);
+
+  // Inject scoped print styles into document.head to ensure Blink/Chrome recognizes @page landscape & margin: 0
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+
+    const styleEl = document.createElement('style');
+    styleEl.id = 'vcc-annual-plan-print-style';
+    styleEl.textContent = `
+      @page {
+        size: A4 landscape;
+        margin: 0;
+      }
+      @media print {
+        @page {
+          size: A4 landscape;
+          margin: 0;
+        }
+        html, body {
+          width: 297mm !important;
+          min-height: 210mm !important;
+          height: auto !important;
+          overflow: visible !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          background: #ffffff !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        body > *:not(#vcc-print-portal) {
+          display: none !important;
+        }
+        #vcc-print-portal {
+          position: static !important;
+          display: block !important;
+          width: 100% !important;
+          height: auto !important;
+          max-height: none !important;
+          overflow: visible !important;
+          background: #ffffff !important;
+          padding: 0 !important;
+          margin: 0 !important;
+        }
+        #vcc-print-portal .no-print {
+          display: none !important;
+        }
+        #vcc-print-portal .print-scroll-container {
+          position: static !important;
+          display: block !important;
+          width: 100% !important;
+          height: auto !important;
+          max-height: none !important;
+          overflow: visible !important;
+          padding: 0 !important;
+          margin: 0 !important;
+          background: #ffffff !important;
+          border: none !important;
+          box-shadow: none !important;
+        }
+        #vcc-print-portal .a4-landscape-sheet {
+          width: 297mm !important;
+          height: 210mm !important;
+          max-width: 297mm !important;
+          max-height: 210mm !important;
+          padding: 8mm 10mm !important;
+          margin: 0 !important;
+          box-sizing: border-box !important;
+          box-shadow: none !important;
+          border: none !important;
+          border-radius: 0 !important;
+          display: flex !important;
+          flex-direction: column !important;
+          justify-content: space-between !important;
+          page-break-after: always !important;
+          break-after: page !important;
+          page-break-inside: avoid !important;
+          break-inside: avoid !important;
+          overflow: hidden !important;
+          background: #ffffff !important;
+        }
+        #vcc-print-portal .table-container {
+          overflow: visible !important;
+        }
+        #vcc-print-portal thead {
+          display: table-header-group !important;
+        }
+        #vcc-print-portal tbody {
+          break-inside: avoid !important;
+          page-break-inside: avoid !important;
+        }
+        #vcc-print-portal .a4-landscape-sheet:not(:last-child) {
+          page-break-after: always !important;
+          break-after: page !important;
+        }
+        #vcc-print-portal .a4-landscape-sheet:last-child {
+          page-break-after: auto !important;
+          break-after: auto !important;
+        }
+      }
+    `;
+    document.head.appendChild(styleEl);
+
+    return () => {
+      const el = document.getElementById('vcc-annual-plan-print-style');
+      if (el) el.remove();
+    };
+  }, []);
 
   const { preparer, reviewer, approver, isApproved } = resolvePlanSignatories(plan, masterUsers);
 
@@ -661,102 +767,6 @@ export const AnnualPlanPrintView = ({
           </section>
         ))}
       </div>
-
-      {/* Scoped Print Media Styles */}
-      <style>{`
-        @page {
-          size: A4 landscape;
-          margin: 0mm !important;
-        }
-
-        @media print {
-          @page {
-            size: A4 landscape;
-            margin: 0mm !important;
-          }
-          html, body {
-            width: 297mm !important;
-            height: auto !important;
-            min-height: 0 !important;
-            overflow: visible !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            background: #ffffff !important;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          /* ซ่อนแอปหลัก (#root) ทั้งหมดตอนพิมพ์ เหลือเฉพาะ Portal พิมพ์เอกสาร */
-          body > *:not(#vcc-print-portal) {
-            display: none !important;
-          }
-          #vcc-print-portal {
-            position: static !important;
-            display: block !important;
-            width: 100% !important;
-            height: auto !important;
-            max-height: none !important;
-            overflow: visible !important;
-            background: #ffffff !important;
-            padding: 0 !important;
-            margin: 0 !important;
-          }
-          #vcc-print-portal .no-print {
-            display: none !important;
-          }
-          #vcc-print-portal .print-scroll-container {
-            position: static !important;
-            display: block !important;
-            width: 100% !important;
-            height: auto !important;
-            max-height: none !important;
-            overflow: visible !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            background: #ffffff !important;
-            border: none !important;
-            box-shadow: none !important;
-          }
-          #vcc-print-portal .a4-landscape-sheet {
-            width: 297mm !important;
-            height: 210mm !important;
-            max-width: 297mm !important;
-            max-height: 210mm !important;
-            padding: 8mm 10mm !important;
-            margin: 0 !important;
-            box-sizing: border-box !important;
-            box-shadow: none !important;
-            border: none !important;
-            border-radius: 0 !important;
-            display: flex !important;
-            flex-direction: column !important;
-            justify-content: space-between !important;
-            page-break-after: always !important;
-            break-after: page !important;
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-            overflow: hidden !important;
-            background: #ffffff !important;
-          }
-          #vcc-print-portal .table-container {
-            overflow: visible !important;
-          }
-          #vcc-print-portal thead {
-            display: table-header-group !important;
-          }
-          #vcc-print-portal tbody {
-            break-inside: avoid !important;
-            page-break-inside: avoid !important;
-          }
-          #vcc-print-portal .a4-landscape-sheet:not(:last-child) {
-            page-break-after: always !important;
-            break-after: page !important;
-          }
-          #vcc-print-portal .a4-landscape-sheet:last-child {
-            page-break-after: auto !important;
-            break-after: auto !important;
-          }
-        }
-      `}</style>
     </div>
   );
 
