@@ -207,6 +207,7 @@ export const VccTaskInboxSection = () => {
       const inDept = userDepts.includes(String(plan.department || '').toUpperCase());
       const isDirectReviewer = Boolean(plan.assigned_reviewer_id && currentUser.id === plan.assigned_reviewer_id);
       const isDirectApprover = Boolean(plan.assigned_approver_id && currentUser.id === plan.assigned_approver_id);
+      const isDeptAllowed = inDept || isDirectReviewer || isDirectApprover;
 
       const isAssignedReviewer = plan.assigned_reviewer_id ? isDirectReviewer : true;
       const isAssignedApprover = plan.assigned_approver_id ? isDirectApprover : true;
