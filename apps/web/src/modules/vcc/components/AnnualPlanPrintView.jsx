@@ -127,11 +127,13 @@ export const AnnualPlanPrintView = ({
     styleEl.id = 'vcc-annual-plan-print-style';
     styleEl.textContent = `
       @page {
+        size: landscape;
         size: A4 landscape;
         margin: 0;
       }
       @media print {
         @page {
+          size: landscape;
           size: A4 landscape;
           margin: 0;
         }
@@ -280,21 +282,19 @@ export const AnnualPlanPrintView = ({
         existingIframe.remove();
       }
 
-      // 1. Create an isolated hidden iframe inside viewport for clean layout calculations and dedicated printing
+      // 1. Create an isolated hidden iframe for dedicated printing
+      // Position off-screen with full opacity and physical landscape dimensions to prevent blank rendering
       const iframe = document.createElement('iframe');
       iframe.id = 'vcc-print-iframe';
       iframe.setAttribute('data-testid', 'vcc-print-iframe');
       iframe.style.position = 'fixed';
-      iframe.style.right = '0';
-      iframe.style.bottom = '0';
+      iframe.style.top = '-10000px';
+      iframe.style.left = '-10000px';
       iframe.style.width = '297mm';
       iframe.style.height = '210mm';
       iframe.style.border = 'none';
       iframe.style.margin = '0';
       iframe.style.padding = '0';
-      iframe.style.zIndex = '-99999';
-      iframe.style.opacity = '0.01';
-      iframe.style.pointerEvents = 'none';
       document.body.appendChild(iframe);
 
       const doc = iframe.contentWindow?.document;
@@ -304,24 +304,32 @@ export const AnnualPlanPrintView = ({
       }
 
       // 2. Clone application stylesheets (Tailwind CSS, custom fonts) into iframe head,
-      // excluding parent-window scoped print styles that hide elements not matching #vcc-print-portal
+      // stripping out foreign @page declarations so portrait/margin rules do not override landscape
       let stylesHtml = '';
       document.querySelectorAll('link[rel="stylesheet"], style').forEach((node) => {
         if (
           node.id === 'vcc-annual-plan-print-style' ||
           node.id === 'vcc-print-iframe' ||
-          node.id === 'vcc-iframe-print-rules' ||
-          (node.tagName.toLowerCase() === 'style' && node.textContent && node.textContent.includes('body > *:not'))
+          node.id === 'vcc-iframe-print-rules'
         ) {
           return;
         }
-        stylesHtml += node.outerHTML;
+        if (node.tagName.toLowerCase() === 'style') {
+          const rawCss = node.textContent || '';
+          if (rawCss.includes('body > *:not')) return;
+          const cleanedCss = rawCss.replace(/@page\b[^{]*\{[^}]*\}/gi, '');
+          stylesHtml += `<style>${cleanedCss}</style>`;
+        } else {
+          stylesHtml += node.outerHTML;
+        }
       });
 
       // 3. Absolute base URL to ensure relative assets like /banner.png and signatures resolve
       const baseUrl = typeof window !== 'undefined' && window.location?.origin
         ? `${window.location.origin}/`
         : '/';
+
+      const planTitle = planNo || `แผนการทวนสอบและสอบเทียบเครื่องมือวัด ประจำปี ${buddhistYear}`;
 
       doc.open();
       doc.write(`
@@ -330,17 +338,17 @@ export const AnnualPlanPrintView = ({
           <head>
             <meta charset="utf-8" />
             <base href="${baseUrl}" />
-            <title>แผนการทวนสอบและสอบเทียบเครื่องมือวัด ประจำปี ${buddhistYear}</title>
+            <title>${planTitle}</title>
             ${stylesHtml}
             <style id="vcc-iframe-print-rules">
               @page {
-                size: 297mm 210mm;
+                size: landscape;
                 size: A4 landscape;
                 margin: 0;
               }
               @media print {
                 @page {
-                  size: 297mm 210mm;
+                  size: landscape;
                   size: A4 landscape;
                   margin: 0;
                 }

@@ -1075,34 +1075,43 @@ describe('VCC Annual Plan Hub & Spoke Architecture and ISO Print View', () => {
       expect(styleTag.textContent).not.toContain('body * {');
 
       // 6. คลิกปุ่มพิมพ์เอกสาร สร้าง iframe สำหรับพิมพ์เฉพาะส่วนและเรียก print
-      // จำลองว่ามี foreign print style ที่มี body > *:not(...) อยู่ในเอกสารแม่
+      // จำลองว่ามี foreign print style ที่มี body > *:not(...) และ foreign @page portrait อยู่ในเอกสารแม่
       const foreignPrintStyle = document.createElement('style');
       foreignPrintStyle.textContent = '@media print { body > *:not(#foreign-portal) { display: none !important; } }';
+      const foreignPageStyle = document.createElement('style');
+      foreignPageStyle.textContent = '@page { size: A4 portrait; margin: 5mm; }';
       document.head.appendChild(foreignPrintStyle);
+      document.head.appendChild(foreignPageStyle);
 
       const printBtn = screen.getByRole('button', { name: /พิมพ์เอกสาร \(Print\)/ });
       fireEvent.click(printBtn);
       const printIframe = document.getElementById('vcc-print-iframe');
       expect(printIframe).toBeInTheDocument();
-      expect(printIframe.style.top).not.toBe('-10000px');
+      expect(printIframe.style.top).toBe('-10000px');
+      expect(printIframe.style.left).toBe('-10000px');
       expect(printIframe.style.position).toBe('fixed');
+      expect(printIframe.style.width).toBe('297mm');
+      expect(printIframe.style.height).toBe('210mm');
 
       const iframeDoc = printIframe.contentDocument || printIframe.contentWindow?.document;
       if (iframeDoc) {
+        expect(iframeDoc.title).toBe('VCC-AP-QC-2026');
         expect(iframeDoc.getElementById('vcc-print-portal')).toBeInTheDocument();
         expect(iframeDoc.getElementById('vcc-plan-print-root')).toBeInTheDocument();
         expect(iframeDoc.querySelector('.a4-landscape-sheet')).toBeInTheDocument();
         expect(iframeDoc.getElementById('vcc-annual-plan-print-style')).toBeNull();
 
-        // ตรวจสอบว่า foreign style ที่มี body > *:not ถูกกรองทิ้ง ไม่ให้รั่วเข้าไปใน iframe
+        // ตรวจสอบว่า foreign style ที่มี body > *:not และ foreign @page ถูกกรองทิ้ง ไม่ให้รั่วเข้าไปใน iframe
         const iframeStyles = Array.from(iframeDoc.querySelectorAll('style')).map((s) => s.textContent).join(' ');
         expect(iframeStyles).not.toContain('body > *:not(#foreign-portal)');
+        expect(iframeStyles).not.toContain('size: A4 portrait');
 
-        // ตรวจสอบว่า iframe-print-rules บังคับ visibility, display และขนาด A4 landscape อย่างชัดเจน
+        // ตรวจสอบว่า iframe-print-rules บังคับ visibility, display และขนาด landscape อย่างชัดเจน
         const iframeRules = iframeDoc.getElementById('vcc-iframe-print-rules');
         expect(iframeRules).not.toBeNull();
+        expect(iframeRules.textContent).toContain('size: landscape');
         expect(iframeRules.textContent).toContain('size: A4 landscape');
-        expect(iframeRules.textContent).toContain('size: 297mm 210mm');
+        expect(iframeRules.textContent).toContain('margin: 0');
         expect(iframeRules.textContent).toContain('overflow: visible !important');
       }
 
@@ -1111,6 +1120,7 @@ describe('VCC Annual Plan Hub & Spoke Architecture and ISO Print View', () => {
       });
 
       foreignPrintStyle.remove();
+      foreignPageStyle.remove();
       printSpy.mockRestore();
       unmount();
       expect(document.getElementById('vcc-print-portal')).toBeNull();
