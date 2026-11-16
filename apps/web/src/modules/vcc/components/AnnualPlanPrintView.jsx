@@ -128,13 +128,11 @@ export const AnnualPlanPrintView = ({
     styleEl.textContent = `
       @page {
         size: landscape;
-        size: A4 landscape;
         margin: 0;
       }
       @media print {
         @page {
           size: landscape;
-          size: A4 landscape;
           margin: 0;
         }
         html, body {
@@ -343,13 +341,11 @@ export const AnnualPlanPrintView = ({
             <style id="vcc-iframe-print-rules">
               @page {
                 size: landscape;
-                size: A4 landscape;
                 margin: 0;
               }
               @media print {
                 @page {
                   size: landscape;
-                  size: A4 landscape;
                   margin: 0;
                 }
                 html, body {

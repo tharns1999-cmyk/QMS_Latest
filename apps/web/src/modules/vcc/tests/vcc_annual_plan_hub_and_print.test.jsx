@@ -1062,7 +1062,8 @@ describe('VCC Annual Plan Hub & Spoke Architecture and ISO Print View', () => {
       expect(styleTag.parentElement).toBe(document.head);
       expect(styleTag.textContent).toContain('body > *:not(#vcc-print-portal)');
       expect(styleTag.textContent).toContain('@page');
-      expect(styleTag.textContent).toContain('size: A4 landscape');
+      expect(styleTag.textContent).toContain('size: landscape');
+      expect(styleTag.textContent).not.toContain('size: A4 landscape');
       expect(styleTag.textContent).toContain('margin: 0');
       expect(styleTag.textContent).not.toContain('margin: 0mm !important');
       expect(styleTag.textContent).not.toContain('@page vcc-plan-landscape');
@@ -1106,11 +1107,11 @@ describe('VCC Annual Plan Hub & Spoke Architecture and ISO Print View', () => {
         expect(iframeStyles).not.toContain('body > *:not(#foreign-portal)');
         expect(iframeStyles).not.toContain('size: A4 portrait');
 
-        // ตรวจสอบว่า iframe-print-rules บังคับ visibility, display และขนาด landscape อย่างชัดเจน
+        // ตรวจสอบว่า iframe-print-rules บังคับ visibility, display และขนาด landscape ไร้ขอบ (ไม่ใส่ A4 ชน Letter)
         const iframeRules = iframeDoc.getElementById('vcc-iframe-print-rules');
         expect(iframeRules).not.toBeNull();
         expect(iframeRules.textContent).toContain('size: landscape');
-        expect(iframeRules.textContent).toContain('size: A4 landscape');
+        expect(iframeRules.textContent).not.toContain('size: A4 landscape');
         expect(iframeRules.textContent).toContain('margin: 0');
         expect(iframeRules.textContent).toContain('overflow: visible !important');
       }
