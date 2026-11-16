@@ -664,15 +664,9 @@ export const AnnualPlanPrintView = ({
 
       {/* Scoped Print Media Styles */}
       <style>{`
-        @page vcc-plan-landscape {
+        @page {
           size: A4 landscape;
           margin: 0mm !important;
-          @top-left { content: none !important; }
-          @top-center { content: none !important; }
-          @top-right { content: none !important; }
-          @bottom-left { content: none !important; }
-          @bottom-center { content: none !important; }
-          @bottom-right { content: none !important; }
         }
 
         @media print {
@@ -696,7 +690,6 @@ export const AnnualPlanPrintView = ({
             display: none !important;
           }
           #vcc-print-portal {
-            page: vcc-plan-landscape;
             position: static !important;
             display: block !important;
             width: 100% !important;
