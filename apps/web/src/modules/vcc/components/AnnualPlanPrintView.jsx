@@ -664,20 +664,30 @@ export const AnnualPlanPrintView = ({
 
       {/* Scoped Print Media Styles */}
       <style>{`
+        @page vcc-plan-landscape {
+          size: A4 landscape;
+          margin: 0mm !important;
+          @top-left { content: none !important; }
+          @top-center { content: none !important; }
+          @top-right { content: none !important; }
+          @bottom-left { content: none !important; }
+          @bottom-center { content: none !important; }
+          @bottom-right { content: none !important; }
+        }
+
         @media print {
           @page {
             size: A4 landscape;
             margin: 0mm !important;
           }
           html, body {
-            width: 100% !important;
-            max-width: 100% !important;
+            width: 297mm !important;
             height: auto !important;
             min-height: 0 !important;
             overflow: visible !important;
-            background: #ffffff !important;
             margin: 0 !important;
             padding: 0 !important;
+            background: #ffffff !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
@@ -686,6 +696,7 @@ export const AnnualPlanPrintView = ({
             display: none !important;
           }
           #vcc-print-portal {
+            page: vcc-plan-landscape;
             position: static !important;
             display: block !important;
             width: 100% !important;
@@ -713,10 +724,10 @@ export const AnnualPlanPrintView = ({
             box-shadow: none !important;
           }
           #vcc-print-portal .a4-landscape-sheet {
-            width: 100% !important;
-            height: 208mm !important;
-            min-height: 0 !important;
-            max-width: none !important;
+            width: 297mm !important;
+            height: 210mm !important;
+            max-width: 297mm !important;
+            max-height: 210mm !important;
             padding: 8mm 10mm !important;
             margin: 0 !important;
             box-sizing: border-box !important;
@@ -730,7 +741,7 @@ export const AnnualPlanPrintView = ({
             break-after: page !important;
             page-break-inside: avoid !important;
             break-inside: avoid !important;
-            overflow: visible !important;
+            overflow: hidden !important;
             background: #ffffff !important;
           }
           #vcc-print-portal .table-container {
@@ -742,6 +753,10 @@ export const AnnualPlanPrintView = ({
           #vcc-print-portal tbody {
             break-inside: avoid !important;
             page-break-inside: avoid !important;
+          }
+          #vcc-print-portal .a4-landscape-sheet:not(:last-child) {
+            page-break-after: always !important;
+            break-after: page !important;
           }
           #vcc-print-portal .a4-landscape-sheet:last-child {
             page-break-after: auto !important;

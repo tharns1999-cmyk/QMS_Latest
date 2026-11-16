@@ -1062,7 +1062,12 @@ describe('VCC Annual Plan Hub & Spoke Architecture and ISO Print View', () => {
       expect(styleTag.textContent).toContain('body > *:not(#vcc-print-portal)');
       expect(styleTag.textContent).toContain('size: A4 landscape');
       expect(styleTag.textContent).toContain('margin: 0mm !important');
+      expect(styleTag.textContent).toContain('@page vcc-plan-landscape');
+      expect(styleTag.textContent).toContain('page: vcc-plan-landscape;');
+      expect(styleTag.textContent).toContain('@top-left { content: none !important; }');
       expect(styleTag.textContent).toContain('padding: 8mm 10mm !important');
+      expect(styleTag.textContent).toContain('width: 297mm !important');
+      expect(styleTag.textContent).toContain('height: 210mm !important');
       expect(styleTag.textContent).toContain('#vcc-print-portal .no-print');
       expect(styleTag.textContent).toContain('#vcc-print-portal .print-scroll-container');
       expect(styleTag.textContent).toContain('#vcc-print-portal .a4-landscape-sheet');
