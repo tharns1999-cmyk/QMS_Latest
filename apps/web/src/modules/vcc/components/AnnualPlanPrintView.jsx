@@ -222,6 +222,8 @@ export const AnnualPlanPrintView = ({
     return () => {
       const el = document.getElementById('vcc-annual-plan-print-style');
       if (el) el.remove();
+      const iframeEl = document.getElementById('vcc-print-iframe');
+      if (iframeEl) iframeEl.remove();
     };
   }, []);
 
@@ -278,16 +280,21 @@ export const AnnualPlanPrintView = ({
         existingIframe.remove();
       }
 
-      // 1. Create an isolated hidden iframe for clean, dedicated printing
+      // 1. Create an isolated hidden iframe inside viewport for clean layout calculations and dedicated printing
       const iframe = document.createElement('iframe');
       iframe.id = 'vcc-print-iframe';
       iframe.setAttribute('data-testid', 'vcc-print-iframe');
       iframe.style.position = 'fixed';
-      iframe.style.top = '-10000px';
-      iframe.style.left = '-10000px';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
       iframe.style.width = '297mm';
       iframe.style.height = '210mm';
       iframe.style.border = 'none';
+      iframe.style.margin = '0';
+      iframe.style.padding = '0';
+      iframe.style.zIndex = '-99999';
+      iframe.style.opacity = '0.01';
+      iframe.style.pointerEvents = 'none';
       document.body.appendChild(iframe);
 
       const doc = iframe.contentWindow?.document;
@@ -296,12 +303,19 @@ export const AnnualPlanPrintView = ({
         return;
       }
 
-      // 2. Clone application stylesheets (Tailwind CSS, custom fonts) into iframe head
+      // 2. Clone application stylesheets (Tailwind CSS, custom fonts) into iframe head,
+      // excluding parent-window scoped print styles that hide elements not matching #vcc-print-portal
       let stylesHtml = '';
       document.querySelectorAll('link[rel="stylesheet"], style').forEach((node) => {
-        if (node.id !== 'vcc-print-iframe') {
-          stylesHtml += node.outerHTML;
+        if (
+          node.id === 'vcc-annual-plan-print-style' ||
+          node.id === 'vcc-print-iframe' ||
+          node.id === 'vcc-iframe-print-rules' ||
+          (node.tagName.toLowerCase() === 'style' && node.textContent && node.textContent.includes('body > *:not'))
+        ) {
+          return;
         }
+        stylesHtml += node.outerHTML;
       });
 
       // 3. Absolute base URL to ensure relative assets like /banner.png and signatures resolve
@@ -317,26 +331,116 @@ export const AnnualPlanPrintView = ({
             <meta charset="utf-8" />
             <base href="${baseUrl}" />
             <title>แผนการทวนสอบและสอบเทียบเครื่องมือวัด ประจำปี ${buddhistYear}</title>
-            <style>
+            ${stylesHtml}
+            <style id="vcc-iframe-print-rules">
               @page {
+                size: 297mm 210mm;
                 size: A4 landscape;
                 margin: 0;
               }
               @media print {
                 @page {
+                  size: 297mm 210mm;
                   size: A4 landscape;
                   margin: 0;
+                }
+                html, body {
+                  width: 297mm !important;
+                  min-height: 210mm !important;
+                  height: auto !important;
+                  margin: 0 !important;
+                  padding: 0 !important;
+                  background: #ffffff !important;
+                  -webkit-print-color-adjust: exact !important;
+                  print-color-adjust: exact !important;
+                  overflow: visible !important;
+                }
+                body > * {
+                  display: block !important;
+                  visibility: visible !important;
+                }
+                #vcc-print-portal,
+                #vcc-plan-print-root {
+                  position: static !important;
+                  display: block !important;
+                  visibility: visible !important;
+                  opacity: 1 !important;
+                  width: 100% !important;
+                  height: auto !important;
+                  max-height: none !important;
+                  overflow: visible !important;
+                  background: #ffffff !important;
+                  padding: 0 !important;
+                  margin: 0 !important;
+                }
+                .no-print {
+                  display: none !important;
+                }
+                .a4-landscape-sheet {
+                  width: 297mm !important;
+                  height: 210mm !important;
+                  max-width: 297mm !important;
+                  max-height: 210mm !important;
+                  padding: 8mm 10mm !important;
+                  margin: 0 !important;
+                  box-sizing: border-box !important;
+                  box-shadow: none !important;
+                  border: none !important;
+                  border-radius: 0 !important;
+                  display: flex !important;
+                  visibility: visible !important;
+                  opacity: 1 !important;
+                  flex-direction: column !important;
+                  justify-content: space-between !important;
+                  page-break-after: always !important;
+                  break-after: page !important;
+                  page-break-inside: avoid !important;
+                  break-inside: avoid !important;
+                  overflow: hidden !important;
+                  background: #ffffff !important;
+                }
+                .a4-landscape-sheet:not(:last-child) {
+                  page-break-after: always !important;
+                  break-after: page !important;
+                }
+                .a4-landscape-sheet:last-child {
+                  page-break-after: auto !important;
+                  break-after: auto !important;
+                }
+                .table-container {
+                  overflow: visible !important;
+                }
+                thead {
+                  display: table-header-group !important;
+                }
+                tbody {
+                  break-inside: avoid !important;
+                  page-break-inside: avoid !important;
                 }
               }
               html, body {
                 width: 297mm !important;
-                height: auto !important;
                 min-height: 210mm !important;
+                height: auto !important;
                 margin: 0 !important;
                 padding: 0 !important;
                 background: #ffffff !important;
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
+                overflow: visible !important;
+              }
+              body > * {
+                display: block !important;
+                visibility: visible !important;
+              }
+              #vcc-print-portal,
+              #vcc-plan-print-root {
+                width: 100% !important;
+                height: auto !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+                display: block !important;
+                visibility: visible !important;
+                opacity: 1 !important;
               }
               .a4-landscape-sheet {
                 width: 297mm !important;
@@ -346,28 +450,24 @@ export const AnnualPlanPrintView = ({
                 padding: 8mm 10mm !important;
                 margin: 0 !important;
                 box-sizing: border-box !important;
-                box-shadow: none !important;
-                border: none !important;
-                border-radius: 0 !important;
                 display: flex !important;
+                visibility: visible !important;
+                opacity: 1 !important;
                 flex-direction: column !important;
                 justify-content: space-between !important;
-                page-break-after: always !important;
-                break-after: page !important;
-                page-break-inside: avoid !important;
-                break-inside: avoid !important;
-                overflow: hidden !important;
                 background: #ffffff !important;
               }
-              .a4-landscape-sheet:last-child {
-                page-break-after: auto !important;
-                break-after: auto !important;
+              .no-print {
+                display: none !important;
               }
             </style>
-            ${stylesHtml}
           </head>
           <body style="margin: 0; padding: 0; background: #ffffff;">
-            ${printRoot.innerHTML}
+            <div id="vcc-print-portal">
+              <div id="vcc-plan-print-root" class="print-scroll-container">
+                ${printRoot.innerHTML}
+              </div>
+            </div>
           </body>
         </html>
       `);
@@ -376,9 +476,22 @@ export const AnnualPlanPrintView = ({
       const printWindow = iframe.contentWindow;
       const isTestEnv = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
 
+      const cleanupIframe = () => {
+        try {
+          const frame = document.getElementById('vcc-print-iframe');
+          if (frame && frame.parentNode) {
+            frame.parentNode.removeChild(frame);
+          }
+        } catch {
+          // ignore
+        }
+      };
+
       const triggerPrint = () => {
         try {
           if (!isTestEnv && printWindow && typeof printWindow.print === 'function') {
+            printWindow.addEventListener('afterprint', cleanupIframe, { once: true });
+            window.addEventListener('afterprint', cleanupIframe, { once: true });
             printWindow.focus();
             printWindow.print();
           } else {
@@ -387,33 +500,43 @@ export const AnnualPlanPrintView = ({
         } catch {
           window.print();
         } finally {
-          setTimeout(() => {
-            if (iframe.parentNode) {
-              iframe.parentNode.removeChild(iframe);
-            }
-          }, 2000);
+          // Generous safety fallback timeout so iframe is never destroyed while user preview is active
+          setTimeout(cleanupIframe, 60000);
         }
       };
 
       // 4. Wait for fonts and all images to resolve before opening print dialog
       const waitForAssets = async () => {
         try {
-          if (doc.fonts && doc.fonts.ready) {
-            await doc.fonts.ready;
-          }
+          const fontPromise = doc.fonts?.ready
+            ? Promise.race([
+                doc.fonts.ready,
+                new Promise((res) => setTimeout(res, 500))
+              ])
+            : Promise.resolve();
+
           const imgs = Array.from(doc.images || []);
-          if (imgs.length > 0) {
-            await Promise.all(
-              imgs.map((img) => {
-                if (img.complete) return Promise.resolve();
-                return new Promise((resolve) => {
-                  img.onload = resolve;
-                  img.onerror = resolve;
-                  setTimeout(resolve, 400);
-                });
-              })
-            );
-          }
+          const imgPromises = imgs.map((img) => {
+            if (img.complete) {
+              if (typeof img.decode === 'function') {
+                return img.decode().catch(() => {});
+              }
+              return Promise.resolve();
+            }
+            return new Promise((resolve) => {
+              img.onload = () => {
+                if (typeof img.decode === 'function') {
+                  img.decode().catch(() => {}).then(resolve);
+                } else {
+                  resolve();
+                }
+              };
+              img.onerror = resolve;
+              setTimeout(resolve, 500);
+            });
+          });
+
+          await Promise.all([fontPromise, ...imgPromises]);
         } catch {
           // Continue even if an individual asset promise rejects
         }
