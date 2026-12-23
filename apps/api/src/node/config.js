@@ -64,6 +64,7 @@ export const readConfig = (source = process.env) => {
     filesDir: text('FILES_DIR') || './data/files',
     blob: storage.blob,
     authMode,
+    loginDefaultDomain: text('LOGIN_DEFAULT_DOMAIN'),
     entra,
     webDistDir: text('WEB_DIST_DIR'),
     runScheduler: text('RUN_SCHEDULER') !== '0'

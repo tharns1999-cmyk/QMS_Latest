@@ -19,6 +19,7 @@ export const buildEnv = (config) => {
       ALLOWED_ORIGIN: config.allowedOrigin,
       CLIENT_IP_HEADER: config.clientIpHeader,
       AUTH_MODE: config.authMode,
+      LOGIN_DEFAULT_DOMAIN: config.loginDefaultDomain,
       ...config.entra
     },
     close: () => driver.close()

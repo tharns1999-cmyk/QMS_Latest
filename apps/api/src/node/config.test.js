@@ -61,6 +61,7 @@ describe('settings for running the API as a service', () => {
 
   it('signs in with passwords unless Microsoft mode is chosen, and then needs every Microsoft setting', () => {
     expect(readConfig(good)).toMatchObject({ authMode: 'password' });
+    expect(readConfig({ ...good, LOGIN_DEFAULT_DOMAIN: 'example.com' })).toMatchObject({ loginDefaultDomain: 'example.com' });
     const entra = { ...good, AUTH_MODE: 'entra', ENTRA_TENANT_ID: '11111111-2222-4333-8444-555555555555', ENTRA_CLIENT_ID: '66666666-7777-4888-8999-aaaaaaaaaaaa', ENTRA_CLIENT_SECRET: 's', ENTRA_REDIRECT_URI: 'https://qms.example.com/api/auth/entra/callback' };
     expect(readConfig(entra)).toMatchObject({ authMode: 'entra', entra: { ENTRA_CLIENT_SECRET: 's' } });
     expect(() => readConfig({ ...entra, ENTRA_CLIENT_SECRET: '' })).toThrow(/ENTRA_CLIENT_SECRET/);

@@ -107,8 +107,8 @@ const LoginPage = ({ onLogin, notice = '' }) => {
           <p className="text-xs text-slate-500 mt-0.5">เข้าสู่ระบบควบคุมเอกสาร</p>
         </div>
         <label className="block text-xs font-semibold text-slate-700">
-          อีเมล
-          <input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)}
+          {mode === 'username' ? 'ชื่อผู้ใช้' : 'อีเมล'}
+          <input type={mode === 'username' ? 'text' : 'email'} autoCapitalize="none" spellCheck={false} required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)}
             className="mt-1 w-full h-9 px-3 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
         </label>
         <label className="block text-xs font-semibold text-slate-700">

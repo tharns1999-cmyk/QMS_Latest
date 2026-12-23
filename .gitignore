@@ -25,3 +25,7 @@ outputs/
 
 # Local browser-test scripts, screenshots and logs from manual QA runs (kept on the machine as evidence, not source)
 apps/web/.local-e2e/
+
+# Azure environment settings for scripts/azure (copy from the .example files; no passwords belong in them)
+.env.uat
+.env.prod

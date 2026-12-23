@@ -92,10 +92,13 @@ export const verifyTwoFactor = async (challenge, { code, recoveryCode, trustDevi
   return signedIn(result);
 };
 
-// Which sign-in the server offers: 'entra' (the company Microsoft account) or 'password'. Any failure means the password form.
+// Which sign-in the server offers: 'entra' (the company Microsoft account), 'username' (password, and the name before the @
+// is enough) or 'password'. Any failure means the password form.
 export const loadAuthMode = async () => {
   try {
-    return (await apiGet('/api/auth/mode')).mode === 'entra' ? 'entra' : 'password';
+    const { mode, loginDomain } = await apiGet('/api/auth/mode');
+    if (mode === 'entra') return 'entra';
+    return loginDomain ? 'username' : 'password';
   } catch {
     return 'password';
   }

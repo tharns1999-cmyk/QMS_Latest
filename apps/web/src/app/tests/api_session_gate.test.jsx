@@ -56,6 +56,21 @@ describe('ApiSessionGate', () => {
     expect(screen.queryByText('app')).toBeNull();
   });
 
+  it('asks for a username, without the company domain, when the server accepts one', async () => {
+    const fetch = vi.fn((url) => (url.endsWith('/api/auth/mode')
+      ? json(200, { mode: 'password', loginDomain: 'example.com' })
+      : json(401, { error: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' })));
+    vi.stubGlobal('fetch', fetch);
+    render(<ApiSessionGate><p>app</p></ApiSessionGate>);
+    const name = await screen.findByLabelText('ชื่อผู้ใช้');
+    expect(name).toHaveAttribute('type', 'text');
+    fireEvent.change(name, { target: { value: 'somchai.j' } });
+    fireEvent.change(screen.getByLabelText('รหัสผ่าน'), { target: { value: 'bad' } });
+    fireEvent.click(screen.getByRole('button', { name: 'เข้าสู่ระบบ' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
+    expect(JSON.parse(fetch.mock.calls.at(-1)[1].body).email).toBe('somchai.j');
+  });
+
   it('makes a user with an admin-set password choose their own before anything loads', async () => {
     const fetch = vi.fn((url) => {
       if (url.endsWith('/api/auth/login')) return json(200, { token: 't1', user: { ...user, mustChangePassword: true } });

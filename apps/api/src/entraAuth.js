@@ -107,7 +107,7 @@ export const registerEntraRoutes = (app, { audit, issueToken, logEvent, clientIp
 
   // The sign-in page asks this to know which form to show.
   app.get('/api/auth/mode', (c) => {
-    if (!isEntraMode(c.env)) return c.json({ mode: 'password' });
+    if (!isEntraMode(c.env)) return c.json({ mode: 'password', loginDomain: c.env.LOGIN_DEFAULT_DOMAIN || undefined });
     return c.json({ mode: 'entra', configured: entraSettings(c.env).problems.length === 0 });
   });
 

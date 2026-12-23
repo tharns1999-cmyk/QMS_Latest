@@ -63,6 +63,21 @@ describe('auth API', () => {
     expect((await login('lockme@test.local', PASSWORD)).status).toBe(423);
   });
 
+  it('accepts the name before the @ only when a login domain is set', async () => {
+    expect((await login('dcc', PASSWORD)).status).toBe(401);
+    env.LOGIN_DEFAULT_DOMAIN = 'test.local';
+    try {
+      expect((await login(' DCC ', PASSWORD)).status).toBe(200);
+      expect((await login('dcc@test.local', PASSWORD)).status).toBe(200);
+      const wrong = await login('dcc', 'wrong-pass');
+      expect(wrong.status).toBe(401);
+      expect(await wrong.json()).toEqual(await (await login('nobody', PASSWORD)).json());
+      expect((await (await app.request('/api/auth/mode', {}, env)).json()).loginDomain).toBe('test.local');
+    } finally {
+      delete env.LOGIN_DEFAULT_DOMAIN;
+    }
+  });
+
   it('refuses inactive accounts', async () => {
     expect((await login('off@test.local', PASSWORD)).status).toBe(403);
   });

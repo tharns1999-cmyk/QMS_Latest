@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { getPlatformProxy } from 'wrangler';
 import { hashPassword } from '../password.js';
-import { createNodeServer, startScheduler } from './server.js';
+import { buildEnv, createNodeServer, startScheduler } from './server.js';
+import { readConfig } from './config.js';
 import { createDiskStore } from './diskStore.js';
 
 // The API behind a real HTTP port, started the way a Node host starts it, with the bindings handed over as plain values.
@@ -161,5 +162,16 @@ describe('daily timer', () => {
     } finally {
       timer.stop();
     }
+  });
+});
+
+describe('settings handed to the API', () => {
+  it('passes the login domain on, so staff can sign in with a username', async () => {
+    const { env, close } = buildEnv(readConfig({
+      DATABASE_URL: 'postgres://u:p@127.0.0.1:1/db', JWT_SECRET: 'x'.repeat(40), ALLOWED_ORIGIN: 'https://qms.example.com',
+      FILES_DIR: join(tmpdir(), 'qms-unused'), LOGIN_DEFAULT_DOMAIN: 'example.com'
+    }));
+    expect(env.LOGIN_DEFAULT_DOMAIN).toBe('example.com');
+    await close();
   });
 });

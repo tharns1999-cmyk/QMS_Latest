@@ -182,7 +182,11 @@ registerEntraRoutes(app, { audit, issueToken, logEvent, clientIp });
 
 app.post('/api/auth/login', async (c) => {
   const body = await c.req.json().catch(() => ({}));
-  const email = typeof body.email === 'string' ? body.email.trim() : '';
+  const typed = typeof body.email === 'string' ? body.email.trim() : '';
+  // With LOGIN_DEFAULT_DOMAIN set, staff may type only the name before the @.
+  const domain = c.env.LOGIN_DEFAULT_DOMAIN;
+  const email = domain && typed && !typed.includes('@') ? `${typed}@${domain}` : typed;
+  const invalid = domain ? { error: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' } : INVALID_LOGIN;
   const password = typeof body.password === 'string' ? body.password : '';
   if (!email || !password) return c.json({ error: 'กรุณากรอกอีเมลและรหัสผ่าน' }, 400);
 
@@ -195,11 +199,11 @@ app.post('/api/auth/login', async (c) => {
 
   if (!user) {
     await audit(db, null, 'LOGIN_FAILED', { email, ip }).run();
-    return c.json(INVALID_LOGIN, 401);
+    return c.json(invalid, 401);
   }
   if (!passwordOk) {
     await recordFailedLogin(db, user, { ip });
-    return c.json(INVALID_LOGIN, 401);
+    return c.json(invalid, 401);
   }
   if (user.status === 'LOCKED') return c.json({ error: 'บัญชีถูกล็อก กรุณาติดต่อ DCC' }, 423);
   if (user.status !== 'ACTIVE') return c.json({ error: 'บัญชีถูกปิดใช้งาน' }, 403);
